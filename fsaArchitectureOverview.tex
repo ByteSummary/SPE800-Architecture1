@@ -21,11 +21,14 @@ and unresolved items.
 \label{Proposal:REQ-OMS-01}
 \index{REQ-OMS-01}
 \index{Open Mission Systems}
-\noindent\textbf{Decision pending.} Joel Murphy and Jason Lefler own the
-adoption decision. Consider \gls{fsaoms} if the
-\hyperref[Dependency:Consumer]{downstream processing consumer} needs standard
-product discovery. The scope is the host-to-consumer interface in
-\hyperref[Table:ProjectInterfaces]{Initial Interface Context}.
+\noindent\textbf{Applicability Recommendation.}
+Apply \gls{fsaoms} 2.5 (OMSC-STD-001 Rev M), Section~7.3.1, to the
+FTDI245R data acquisition Subsystem. Target Tier 1 compliance. The
+\hyperref[Table:ProjectInterfaces]{host-to-consumer transfer} crosses the
+Subsystem boundary. Document that boundary and its external exchanges in the
+non-proprietary Subsystem Description Document and Service Contract.
+Record verification evidence in the OMS Subsystem Checklist
+(OMSC-CHK-004) \cite[Sections 6.2 and 7.3.1]{OMSStandard25}.
 
 \paragraph{Proposed version baseline.}
 Evaluate OMS 2.5 (OMSC-STD-001 Rev M, January 22, 2026) with \gls{fsauci}
