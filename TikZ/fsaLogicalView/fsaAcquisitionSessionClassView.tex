@@ -1,0 +1,91 @@
+% Draft only: adapted structure/notation of Figure 10.3, printed page 166.
+% Compact UML class boxes; only horizontal/vertical relationship paths.
+\begingroup
+\newcommand{\fsaCompactClass}[4]{%
+  \node[draw=black,rectangle,fill=white,inner sep=3pt,
+    minimum width=3.9cm,minimum height=0.9cm,font=\footnotesize,align=center]
+    (#1) at #2 {#3\\{\scriptsize #4}};
+}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  association/.style={-{Stealth[length=4pt]},line width=0.6pt},
+  composition/.style={{Diamond[length=5pt,width=3.5pt,fill=black]}-,line width=0.6pt},
+  generalization/.style={-{Triangle[open,length=6pt,width=6pt]},line width=0.6pt},
+  realization/.style={densely dashed,-{Triangle[open,length=6pt,width=6pt]},line width=0.6pt},
+  cardinality/.style={font=\scriptsize,fill=white,inner sep=1pt},
+  role/.style={font=\scriptsize,fill=white,inner sep=2pt},
+  errorpath/.style={draw=red!75!black,-{Stealth[length=5pt]},line width=0.9pt}]
+\fsaCompactClass{controller}{(0,12.8)}{\hyperref[Class:fsaCommander]{fsaCommander}}{\shortstack{+ start(), stop()\\+ onSessionReadFailure(error)}}
+\fsaCompactClass{reporter}{(5.5,12.8)}{\hyperref[Class:fsaCLIReporter]{fsaCLIReporter}}{\shortstack{- lastReadError\\+ reportReadFailure(error)\\+ reportStatus(message)}}
+
+\fsaCompactClass{pipeline}{(-5.5,12.8)}{\shortstack{\textit{\guillemotleft interface\guillemotright}\\\hyperref[Class:fsaAcquisitionSession]{fsaAcquisitionSession}}}{+ start(), stop(), resume()}
+\fsaCompactClass{concrete}{(-5.5,10)}{\hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder}}{\shortstack{- workers, byteQueue\\+ onWorkerReadFailure(error)}}
+\fsaCompactClass{worker}{(0,10)}{\shortstack{\textit{\guillemotleft abstract\guillemotright}\\\hyperref[Class:fsa]{fsa}}}{+ start(), stop(), runLoop()}
+
+\fsaCompactClass{readerworker}{(-5.5,7)}{\hyperref[Class:fsaReader]{fsaReader}}{\shortstack{+ runLoop(), classifyRead()\\+ reportReadFailure(error)}}
+\fsaCompactClass{writerworker}{(5.5,7)}{\hyperref[Class:fsaWriter]{fsaWriter}}{+ runLoop()}
+
+\fsaCompactClass{reader}{(-5.5,4.4)}{\shortstack{\textit{\guillemotleft interface\guillemotright}\\\hyperref[Class:fsaSigInput]{fsaSigInput}}}{+ next()}
+\fsaCompactClass{channel}{(0,4.4)}{\hyperref[Class:fsaByteQueue]{fsaByteQueue}}{+ push(bytes), releaseAccepted(n)}
+\fsaCompactClass{writer}{(5.5,4.4)}{\shortstack{\textit{\guillemotleft interface\guillemotright}\\\hyperref[Class:fsaOutput]{fsaOutput}}}{+ deliver(bytes)}
+
+\fsaCompactClass{ftdi}{(-6.9,1.5)}{\hyperref[Class:fsaSigInputFTD2XX]{fsaSigInputFTD2XX}}{+ next()}
+\fsaCompactClass{testreader}{(-2.4,1.5)}{\hyperref[Class:fsaSigInputTest]{fsaSigInputTest}}{+ next()}
+\fsaCompactClass{consumer}{(5.5,1.5)}{\hyperref[Class:fsaOutputFile]{fsaOutputFile}}{\shortstack{- path, handle\\+ deliver(bytes)}}
+
+
+% Three explicit notification hops, distinct from lifecycle ownership.
+\draw[errorpath] (readerworker.west) -- (-8.6,7)
+ -- node[role,rotate=90,pos=0.5,text=red!75!black]
+    {1: read failure} (-8.6,10) -- (concrete.west);
+\draw[errorpath] ([xshift=1cm]concrete.north) -- (-4.5,11.35)
+ -- node[role,pos=0.5,above,text=red!75!black]{2: forward read failure}
+    (0,11.35) -- (controller.south);
+\draw[errorpath] (controller.north) -- (0,14.35)
+ -- node[role,pos=0.5,above,text=red!75!black]{3: print CLI diagnostic}
+    (5.5,14.35) -- (reporter.north);
+
+% Black relations show structural access/ownership, not notification order.
+\draw[association] (controller.east)
+ -- node[cardinality,pos=0.08,above]{1}
+    node[cardinality,pos=0.92,above]{1} (reporter.west);
+\draw[composition] (controller.west)
+ -- node[cardinality,pos=0.12,above]{1}
+    node[cardinality,pos=0.88,above]{1} (pipeline.east);
+\draw[realization] (concrete.north) -- (pipeline.south);
+\draw[composition] (concrete.east)
+ -- node[cardinality,pos=0.12,above]{1}
+    node[cardinality,pos=0.88,above]{2} (worker.west);
+
+% Specializations route to separate ports on the abstract base.
+\draw[generalization] (readerworker.north) -- (-5.5,8.4)
+ -- (-0.6,8.4) -- ([xshift=-0.6cm]worker.south);
+\draw[generalization] (writerworker.north) -- (5.5,8.4)
+ -- (0.6,8.4) -- ([xshift=0.6cm]worker.south);
+
+\draw[composition] (readerworker.south)
+ -- node[cardinality,pos=0.12,left]{1}
+    node[role,pos=0.5,right]{reader}
+    node[cardinality,pos=0.88,left]{1} (reader.north);
+\draw[composition] (writerworker.south)
+ -- node[cardinality,pos=0.12,left]{1}
+    node[role,pos=0.5,right]{writer}
+    node[cardinality,pos=0.88,left]{1} (writer.north);
+
+% Reader and writer navigate to the shared pending-byte queue.
+\draw[association] (readerworker.east)
+ -- node[cardinality,pos=0.2,above]{1} (-2.65,7)
+ -- node[role,pos=0.5,left]{output} (-2.65,4.4)
+ -- node[cardinality,pos=0.5,above]{1} (channel.west);
+\draw[association] (writerworker.west)
+ -- node[cardinality,pos=0.2,above]{1} (2.65,7)
+ -- node[role,pos=0.5,right]{input} (2.65,4.4)
+ -- node[cardinality,pos=0.5,above]{1} (channel.east);
+
+% Replaceable I/O implementations realize the same interface contracts.
+\draw[realization] (ftdi.north) -- (-6.9,3.0)
+ -- (-6.05,3.0) -- ([xshift=-0.55cm]reader.south);
+\draw[realization] (testreader.north) -- (-2.4,2.8)
+ -- (-4.95,2.8) -- ([xshift=0.55cm]reader.south);
+\draw[realization] (consumer.north) -- (writer.south);
+\end{tikzpicture}
+\endgroup

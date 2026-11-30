@@ -199,6 +199,19 @@ and quantitative reliability targets remain TBD (decision co-owners: Joel Murphy
 These are approved behavioral decisions translated into candidate
 requirements, not an implemented or verified behavior claim.
 
+
+\paragraph{File-recording and command-line reporting embodiment.}
+\label{Section:ClassViewContextAllocation}
+The approved \hyperref[Figure:PipelineUMLClassView]{acquisition-session class view}
+places \hyperref[Class:fsaOutputFile]{fsaOutputFile} inside the pipeline code
+base as the file-output adapter; its filesystem and storage destination remain
+external resources. \hyperref[Class:fsaCLIReporter]{fsaCLIReporter} combines
+status/error state and command-line diagnostics. Concrete file paths,
+acceptance/durability, write-error handling and reporting API details remain
+TBD (decision co-owners: Joel Murphy and Jason Lefler). The hardware, USB-stack and host-OS
+dependencies in \hyperref[Table:ContextDependencies]{the dependency register}
+remain external; no new electrical or hardware allocation is inferred.
+
 \section{Constraints and Quality Concerns}
 \label{Section:ProjectConstraints}
 The unresolved toolchain, quality, resource, environmental, safety, and

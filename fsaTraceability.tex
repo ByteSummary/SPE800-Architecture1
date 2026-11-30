@@ -81,11 +81,26 @@ Requirement, use-case, and test allocations are pending.
 and duration under the
 \hyperref[Section:ProjectAcquisitionConditions]{acquisition conditions},
 then set resource limits and define the qualification test.
-\item \UserStoryRef{US-012}, \ValidationRef{VAL-014}: decide how a read
-failure is reported and whether it should be retried.
+\item \UserStoryRef{US-012}, \ValidationRef{VAL-014}: the approved
+\hyperref[Figure:PipelineUMLClassView]{class view} routes a read failure through
+the session recorder and commander to CLI reporting. Diagnostic details and
+whether the failed read should be retried remain TBD.
 \TestCaseRef{TC-011} checks the completion predicate. A check for
 distinguishing the two non-completed outcomes remains pending.
 \end{itemize}
+
+
+\paragraph{Logical-design allocation and read-failure reporting.}
+\label{Section:ClassViewTraceability}
+\hyperref[Figure:PipelineUMLClassView]{The acquisition-session UML class view}
+and \hyperref[Table:PipelineClassResponsibilities]{its responsibility register}
+allocate the existing requirements to classes/interfaces. Each entry links
+back to its driving requirements; no requirement ID or lifecycle status is
+changed. \UseCaseRef{UC-001} supplies acquisition/recording and
+\UseCaseRef{UC-002} supplies read-outcome handling. The additional
+\UserStoryRef{US-012} / \ValidationRef{VAL-014} reporting scenario now has a
+logical route through reader, recorder, commander and CLI reporter. Retry,
+detailed diagnostics and additional verification tests remain pending.
 
 \section{How to Use This Chapter}
 Maintain the canonical mapping from stakeholder need or approved constraint through requirement, design decision, implementation, test, verification, validation, and release evidence. Review both missing backward links and missing forward links.

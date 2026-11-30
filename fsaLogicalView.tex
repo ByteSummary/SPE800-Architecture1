@@ -8,9 +8,10 @@ Define the concepts, classes, interfaces, and responsibilities of the design.
 
 \section{Revision 0.2 Scope Notice}
 \label{Section:DeferredLogicalView}
-\begin{fsaNote}[Deferred project content --- template reference only]
-This chapter is retained in the complete document as template guidance.
-Its sample artifacts, IDs, priorities, statuses, versions, outcomes, and
+\begin{fsaNote}[Approved class view and retained template guidance]
+The approved acquisition-session class view and its responsibility register
+are project content. Other retained examples are template guidance. Their
+sample artifacts, IDs, priorities, statuses, versions, outcomes, and
 approval examples do not describe the FTDI245R project. In particular, any
 sample Done, Pass, or release entry is not implementation, verification,
 validation, or approval evidence for this project. Detailed project content
@@ -21,14 +22,153 @@ decisions and unresolved items.
 
 \section{How to Use This Chapter}
 Model the domain concepts, responsibilities, relationships, data ownership, and invariants without committing to code-level structure. Use a class, entity, or conceptual diagram where useful. For every class and interface in a class diagram, list its primary responsibility in a titled and labeled register, as required by \hyperref[Requirement:DOCCLASS001]{DOC-CLASS-001}. Reference that register from the logical view and keep it synchronized with the diagram. Under \hyperref[Requirement:DOCLINK001]{DOC-LINK-001}, give each class or interface row a stable label and link class names in diagrams and prose to that row.
-\section{Example}
-\hyperref[Class:Request]{\textit{Request}} has an identifier, submitter, status, and submitted time. A request has one or more \hyperref[Class:RequestItem]{\textit{Request Items}}. Invariants: every identifier is unique; every request has a valid status; an approved request cannot return to Draft without an authorized transition.
 
+\section{Acquisition Session UML Diagrams}
+\subsection{Use Case Diagram}
+\subsection{Class Diagram}
+\paragraph{Rationale}
+The input and output interfaces permit the physical FT245R input and a
+controlled software test source to exercise the same reader, queue and writer
+collaboration. Compared with a monolithic loop, this separation not only makes 
+byte ownership and failure-reporting responsibilities visible, but adds coordination
+and interface complexity. Capacity, synchronization, backpressure/overflow, 
+stop/drain completion, resource sufficiency, host/library versions and detailed APIs remain TBD
+(decision co-owners: Joel Murphy and Jason Lefler).
 
-Table~\ref{Table:ExampleClassResponsibilities} illustrates the required register.
-\begin{tabularx}{\linewidth}{L{4.2cm}Y}
-\caption{Template reference only: Example Class Responsibilities Register\label{Table:ExampleClassResponsibilities}}\\
-\toprule Class & Primary responsibility\\\midrule
-\phantomsection\label{Class:Request}\textit{Request} & Hold one request's identity, submitter, status, and submission time; enforce valid status transitions.\\
-\phantomsection\label{Class:RequestItem}\textit{Request Item} & Hold one item belonging to a request and its item-specific data.\\\bottomrule
-\end{tabularx}
+\begin{figure}[p]
+\centering
+\resizebox{0.99\linewidth}{!}{\input{TikZ/fsaLogicalView/fsaAcquisitionSessionClassView.tex}}
+\caption{UML class diagram of the FTDI245R acquisition session, reader and
+writer roles, byte queue, interchangeable inputs and file output, with a
+numbered SDK read-failure notification overlay.}
+\label{Figure:PipelineUMLClassView}
+\end{figure}
+
+\clearpage
+\subsection{Class Responsibility Register}
+\label{Section:PipelineClassResponsibilities}
+The entries below define the classes and interfaces in
+Figure~\ref{Figure:PipelineUMLClassView}; diagrams and discussion link here.
+requirement-driver links are added for traceability.
+All TBDs in these entries have the named decision co-owners Joel Murphy and Jason Lefler.
+Logical ownership does not establish a language-specific allocation,
+destructor, thread, scheduler or shutdown implementation.
+
+\begingroup
+\raggedbottom
+\small
+\begin{longtable}{L{3.4cm}p{\dimexpr\linewidth-3.4cm-4\tabcolsep\relax}}
+\caption{Acquisition Session Class Responsibility Register\label{Table:PipelineClassResponsibilities}}\\
+\toprule
+\textbf{Field} & \textbf{Definition}\\
+\midrule
+\endfirsthead
+\multicolumn{2}{l}{\small\itshape Acquisition Session Class Responsibility Register (continued)}\\
+\toprule
+\textbf{Field} & \textbf{Definition}\\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r}{\small\itshape Continued on next page}\\
+\endfoot
+\bottomrule
+\endlastfoot
+Class / interface name & \phantomsection\label{Class:fsaCommander}\textbf{fsaCommander} (Class).\\*
+Purpose & Provide the command-line acquisition control entry point and the final handoff to reporting.\\*
+Responsibilities & Receive start/stop requests, invoke the session control contract, and receive onSessionReadFailure(error). Forward the error to the CLI reporter; do not perform SDK reads or file writes. Receiving a stop request is distinct from completed shutdown.\\*
+Principal collaborators & \hyperref[Class:fsaAcquisitionSession]{fsaAcquisitionSession} to control one session; \hyperref[Class:fsaCLIReporter]{fsaCLIReporter} to present status and read failures; \hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder} to receive the forwarded read-failure notification.\\*
+Ownership and lifetime & Owns one session implementation through the session interface, as shown by composition. Uses one reporter; reporter allocation, shared/owned lifetime, construction and release mechanisms remain TBD.\\*
+Driving requirements & \RequirementRef{REQ-F-008}; \RequirementRef{REQ-F-010}; \RequirementRef{REQ-F-012}; \RequirementRef{REQ-F-013}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsaCLIReporter}\textbf{fsaCLIReporter} (Class).\\*
+Purpose & Combine observable status/error state and command-line presentation in one component.\\*
+Responsibilities & Retain the last read error and print status/error diagnostics. Receive the SDK status and requested/actual byte counts through the proposed error record. Report interruptions without a complete-acquisition claim; do not infer disconnection solely from an SDK error.\\*
+Principal collaborators & \hyperref[Class:fsaCommander]{fsaCommander} to receive reporting calls.\\*
+Ownership and lifetime & Controls its last-read-error state and borrows the command-line output facility. The commander uses one reporter. Its creator, release point, diagnostic format and output-stream binding remain TBD.\\*
+Driving requirements & \RequirementRef{REQ-F-012}; \RequirementRef{REQ-F-013}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsaAcquisitionSession}\textbf{fsaAcquisitionSession} (Interface).\\*
+Purpose & Expose session lifecycle control independently of the concrete recorder.\\*
+Responsibilities & Define start(), stop() and resume() as logical operations. Starting follows the approved installation/configuration prerequisites; resume supports reconnection. Detailed state transitions and the boundary between stop requested and shutdown complete remain TBD.\\*
+Principal collaborators & \hyperref[Class:fsaCommander]{fsaCommander} to receive lifecycle commands; \hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder} to supply the concrete realization.\\*
+Ownership and lifetime & Has no separate concrete instance or resource ownership. The commander owns a realizing session. Interface dispatch, implementation construction and release details remain TBD.\\*
+Driving requirements & \RequirementRef{REQ-F-008}; \RequirementRef{REQ-F-010}; \RequirementRef{REQ-F-011}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsaAcquisitionSessionRecorder}\textbf{fsaAcquisitionSessionRecorder} (Class).\\*
+Purpose & Assemble and coordinate the concrete raw-byte acquisition and recording session.\\*
+Responsibilities & Realize the session control contract; coordinate reader/writer roles and the byte queue. Receive onWorkerReadFailure(error) and forward it to the commander. Keep queued bytes available when reading stops; read failure does not automatically stop the writer. Do not select a retry/stop policy or discard pending data implicitly.\\*
+Principal collaborators & \hyperref[Class:fsaAcquisitionSession]{fsaAcquisitionSession} to realize lifecycle control; \hyperref[Class:fsa]{fsa} to coordinate two logical worker roles; \hyperref[Class:fsaByteQueue]{fsaByteQueue} to supply the shared byte-preservation channel; \hyperref[Class:fsaCommander]{fsaCommander} to forward read-failure notifications.\\*
+Ownership and lifetime & Owns the two workers in the depicted composition and is the logical owner of the shared queue. Creates/assembles the session collaborators conceptually; concrete factory, allocation, join/drain and destruction order remain TBD. The queue remains available while pending writes use it.\\*
+Driving requirements & \RequirementRef{REQ-F-008}; \RequirementRef{REQ-F-010}; \RequirementRef{REQ-F-011}; \RequirementRef{REQ-Q-002}; \RequirementRef{REQ-D-002}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsa}\label{Class:fsaWorker}\textbf{fsa} (Abstract class).\\*
+Purpose & Share the lifecycle vocabulary of the acquisition and recording worker roles.\\*
+Responsibilities & Define start(), stop() and runLoop() for a worker specialization. Stop concerns that worker loop; it does not mean stop every other worker. Keep the reader and writer responsibilities distinct. No thread, scheduler, polling interval or synchronization implementation is selected.\\*
+Principal collaborators & \hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder} to receive coordination; \hyperref[Class:fsaReader]{fsaReader} to specialize acquisition work; \hyperref[Class:fsaWriter]{fsaWriter} to specialize recording work.\\*
+Ownership and lifetime & The recorder owns two logical workers. Each concrete worker controls its own loop state. Execution-resource creation, stopping/joining and release remain TBD; an abstract worker is not instantiated directly.\\*
+Driving requirements & \RequirementRef{REQ-F-008}; \RequirementRef{REQ-Q-002}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsaReader}\label{Class:fsaWorkerReader}\textbf{fsaReader} (Class).\\*
+Purpose & Produce valid acquired bytes and distinguish read outcomes at the input boundary.\\*
+Responsibilities & Request at least one byte, classify SDK status and actual/requested counts, and publish only actual successfully read bytes to the queue. Continue after partial/empty timeouts; an empty timeout publishes nothing. A failed read reports error information to the recorder and publishes no payload from that failed read.\\*
+Principal collaborators & \hyperref[Class:fsa]{fsa} to inherit lifecycle operations; \hyperref[Class:fsaSigInput]{fsaSigInput} to obtain read outcomes; \hyperref[Class:fsaByteQueue]{fsaByteQueue} to publish successful bytes in order; \hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder} to report SDK read failures.\\*
+Ownership and lifetime & Owned by the recorder. Owns one selected signal-input implementation through the interface and shares the session queue. Adapter construction/release and the retry/stop response to failed reads remain TBD. Reading can stop while writing drains pending bytes.\\*
+Driving requirements & \RequirementRef{REQ-F-004}; \RequirementRef{REQ-F-005}; \RequirementRef{REQ-F-006}; \RequirementRef{REQ-F-007}; \RequirementRef{REQ-I-002}; \RequirementRef{REQ-D-002}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsaWriter}\label{Class:fsaWorkerWriter}\textbf{fsaWriter} (Class).\\*
+Purpose & Consume pending bytes independently of the progress of reading.\\*
+Responsibilities & Take bytes from the queue, deliver them through the selected output, and release only the accepted bytes. Preserve values and order. Continue processing queued bytes when reading stops; an empty queue is distinct from a completed worker shutdown.\\*
+Principal collaborators & \hyperref[Class:fsa]{fsa} to inherit lifecycle operations; \hyperref[Class:fsaByteQueue]{fsaByteQueue} to obtain and release pending bytes; \hyperref[Class:fsaOutput]{fsaOutput} to deliver raw bytes.\\*
+Ownership and lifetime & Owned by the recorder. Owns one output implementation through its interface and shares the queue. File-write acceptance details, waiting strategy, stop/drain completion and output-error handling remain TBD.\\*
+Driving requirements & \RequirementRef{REQ-D-002}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsaSigInput}\textbf{fsaSigInput} (Interface).\\*
+Purpose & Make the source of acquisition read results replaceable.\\*
+Responsibilities & Define next() as a conceptual read-result operation. Keep SDK status, positive requested count, actual returned count and actual bytes available to the reader worker for classification. Concrete parameter/result types and timeout configuration API remain TBD.\\*
+Principal collaborators & \hyperref[Class:fsaReader]{fsaReader} to supply read results; \hyperref[Class:fsaSigInputFTD2XX]{fsaSigInputFTD2XX} to realize physical input; \hyperref[Class:fsaSigInputTest]{fsaSigInputTest} to realize controlled software input.\\*
+Ownership and lifetime & No separate interface instance or device ownership. The reader worker owns one realizing input adapter. Creation, connection-handle lifetime and release protocols depend on that adapter and remain TBD.\\*
+Driving requirements & \RequirementRef{REQ-F-004}; \RequirementRef{REQ-F-005}; \RequirementRef{REQ-I-002}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsaByteQueue}\textbf{fsaByteQueue} (Class).\\*
+Purpose & Preserve the ordered handoff from acquisition to recording.\\*
+Responsibilities & Retain successfully read unsigned bytes, expose pending bytes to the writer and release accepted bytes through releaseAccepted(n). Preserve byte value, count and order across batches, timeouts and disconnection. Device-resident or disconnected-source bytes are outside the preservation guarantee.\\*
+Principal collaborators & \hyperref[Class:fsaReader]{fsaReader} to receive published bytes; \hyperref[Class:fsaWriter]{fsaWriter} to provide pending bytes and receive acceptance; \hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder} to coordinate shared lifetime.\\*
+Ownership and lifetime & Logically owned by the recorder and shared by the reader and writer workers. Holds pending byte storage until acceptance; size, capacity, persistence, locking, overflow/backpressure, allocation and release mechanisms remain TBD. No unbounded storage guarantee is implied.\\*
+Driving requirements & \RequirementRef{REQ-D-002}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsaOutput}\textbf{fsaOutput} (Interface).\\*
+Purpose & Separate recording work from the concrete output destination.\\*
+Responsibilities & Define deliver(bytes) as a conceptual raw-byte delivery operation. Delivery occurs at output acceptance, not necessarily durable media storage. Exact acknowledgment, partial-write and failure contracts remain TBD.\\*
+Principal collaborators & \hyperref[Class:fsaWriter]{fsaWriter} to receive bytes for delivery; \hyperref[Class:fsaOutputFile]{fsaOutputFile} to realize the selected file destination.\\*
+Ownership and lifetime & No separate concrete instance. The writer worker owns one realizing output implementation. Construction, closure and disposal details remain TBD.\\*
+Driving requirements & \RequirementRef{REQ-D-002}; \RequirementRef{REQ-I-002}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsaSigInputFTD2XX}\textbf{fsaSigInputFTD2XX} (Class).\\*
+Purpose & Adapt the physical FT245R/FTD2XX boundary to the signal-input contract.\\*
+Responsibilities & Implement next() using the proposed FTD2XX library and return actual SDK status/counts and bytes without fabricating data. Preserve the distinction between a failed SDK read and FT\_OK partial/empty timeouts. Version, host compatibility and reconnect details remain TBD.\\*
+Principal collaborators & \hyperref[Class:fsaSigInput]{fsaSigInput} to realize the input contract; \hyperref[Class:fsaReader]{fsaReader} to supply outcomes for classification.\\*
+Ownership and lifetime & Owned through the input interface by the reader worker. Controls its SDK access/handle state; physical hardware, USB stack and host OS remain external dependencies. Handle acquisition, cleanup and reconnection rules remain TBD.\\*
+Driving requirements & \RequirementRef{REQ-F-004}; \RequirementRef{REQ-F-005}; \RequirementRef{REQ-F-009}; \RequirementRef{REQ-I-002}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsaSigInputTest}\textbf{fsaSigInputTest} (Class).\\*
+Purpose & Provide the controlled software source needed for repeatable tests.\\*
+Responsibilities & Supply known unsigned-byte sequences and injected status/count outcomes through the same input contract. Exercise sequence preservation, partial/empty timeouts and SDK read failures without claiming physical-target evidence.\\*
+Principal collaborators & \hyperref[Class:fsaSigInput]{fsaSigInput} to realize the interchangeable input contract; \hyperref[Class:fsaReader]{fsaReader} to exercise production read classification.\\*
+Ownership and lifetime & Owned through the input interface by the reader worker in a test configuration. Test setup supplies fixture state. Fixture allocation/reset/release and the source-selection mechanism remain TBD; a file-input feature is not implied.\\*
+Driving requirements & \RequirementRef{REQ-F-004}; \RequirementRef{REQ-F-005}; \RequirementRef{REQ-D-002}.\\
+\midrule
+Class / interface name & \phantomsection\label{Class:fsaOutputFile}\textbf{fsaOutputFile} (Class).\\*
+Purpose & Combine the file-writing adapter and output-file resource into one component.\\*
+Responsibilities & Realize deliver(bytes), hold the selected file path/handle and write the same raw unsigned bytes without headers or framing. Tell the writer which bytes have been accepted under the eventual output contract; do not equate acceptance with a durability guarantee.\\*
+Principal collaborators & \hyperref[Class:fsaOutput]{fsaOutput} to realize the output contract; \hyperref[Class:fsaWriter]{fsaWriter} to receive bytes and communicate acceptance.\\*
+Ownership and lifetime & Owned through the output interface by the writer worker; owns its file handle and path state, while the filesystem is external. Path selection, opening, partial writes, flush/durability, write-error response and final close policy remain TBD.\\*
+Driving requirements & \RequirementRef{REQ-D-002}; \RequirementRef{REQ-I-002}.\\
+\end{longtable}
+\normalsize
+\endgroup
+The register's requirement links are design allocations, not test results.
+The existing \hyperref[Table:ProjectRequirementTraceability]{canonical
+traceability register} preserves the stories, use cases, planned tests and
+pending verification associated with those requirements. Additional
+read-failure reporting checks remain pending; current test definitions are
+not expanded or marked Pass by this diagram update.
