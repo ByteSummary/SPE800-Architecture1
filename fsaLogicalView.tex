@@ -32,7 +32,7 @@ controlled software test source to exercise the same reader, queue and writer
 collaboration. Compared with a monolithic loop, this separation not only makes 
 byte ownership and failure-reporting responsibilities visible, but adds coordination
 and interface complexity. Capacity, synchronization, backpressure/overflow, 
-stop/drain completion, resource sufficiency, host/library versions and detailed APIs remain TBD
+concrete stop/drain coordination, resource sufficiency, host/library versions and detailed APIs remain TBD
 (decision co-owners: Joel Murphy and Jason Lefler).
 
 \begin{figure}[p]
@@ -89,14 +89,14 @@ Driving requirements & \RequirementRef{REQ-F-012}; \RequirementRef{REQ-F-013}.\\
 \midrule
 Class / interface name & \phantomsection\label{Class:fsaAcquisitionSession}\textbf{fsaAcquisitionSession} (Interface).\\*
 Purpose & Expose session lifecycle control independently of the concrete recorder.\\*
-Responsibilities & Define start(), stop() and resume() as logical operations. Starting follows the approved installation/configuration prerequisites; resume supports reconnection. Detailed state transitions and the boundary between stop requested and shutdown complete remain TBD.\\*
+Responsibilities & Define start(), stop() and resume() as logical operations. Starting follows the approved installation/configuration prerequisites; resume supports reconnection. The approved \hyperref[Figure:AcquisitionSessionStateMachine]{session state machine} defines the stop-request/completion boundary; concrete control mechanisms remain TBD.\\*
 Principal collaborators & \hyperref[Class:fsaCommander]{fsaCommander} to receive lifecycle commands; \hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder} to supply the concrete realization.\\*
 Ownership and lifetime & Has no separate concrete instance or resource ownership. The commander owns a realizing session. Interface dispatch, implementation construction and release details remain TBD.\\*
 Driving requirements & \RequirementRef{REQ-F-008}; \RequirementRef{REQ-F-010}; \RequirementRef{REQ-F-011}.\\
 \midrule
 Class / interface name & \phantomsection\label{Class:fsaAcquisitionSessionRecorder}\textbf{fsaAcquisitionSessionRecorder} (Class).\\*
 Purpose & Assemble and coordinate the concrete raw-byte acquisition and recording session.\\*
-Responsibilities & Realize the session control contract; coordinate reader/writer roles and the byte queue. Receive onWorkerReadFailure(error) and forward it to the commander. Keep queued bytes available when reading stops; read failure does not automatically stop the writer. Do not select a retry/stop policy or discard pending data implicitly.\\*
+Responsibilities & Realize the session control contract; coordinate reader/writer roles and the byte queue. Receive onWorkerReadFailure(error) and forward it to the commander. Keep queued bytes available when reading stops; read failure does not automatically stop the writer. Follow \hyperref[Section:RecordingSequences]{the approved stop/error sequences}: stop new reads, drain queued bytes and close the file; report an error outcome for an SDK read error without confirmed disconnection. Do not discard pending bytes.\\*
 Principal collaborators & \hyperref[Class:fsaAcquisitionSession]{fsaAcquisitionSession} to realize lifecycle control; \hyperref[Class:fsa]{fsa} to coordinate two logical worker roles; \hyperref[Class:fsaByteQueue]{fsaByteQueue} to supply the shared byte-preservation channel; \hyperref[Class:fsaCommander]{fsaCommander} to forward read-failure notifications.\\*
 Ownership and lifetime & Owns the two workers in the depicted composition and is the logical owner of the shared queue. Creates/assembles the session collaborators conceptually; concrete factory, allocation, join/drain and destruction order remain TBD. The queue remains available while pending writes use it.\\*
 Driving requirements & \RequirementRef{REQ-F-008}; \RequirementRef{REQ-F-010}; \RequirementRef{REQ-F-011}; \RequirementRef{REQ-Q-002}; \RequirementRef{REQ-D-002}.\\
@@ -112,14 +112,14 @@ Class / interface name & \phantomsection\label{Class:fsaReader}\label{Class:fsaW
 Purpose & Produce valid acquired bytes and distinguish read outcomes at the input boundary.\\*
 Responsibilities & Request at least one byte, classify SDK status and actual/requested counts, and publish only actual successfully read bytes to the queue. Continue after partial/empty timeouts; an empty timeout publishes nothing. A failed read reports error information to the recorder and publishes no payload from that failed read.\\*
 Principal collaborators & \hyperref[Class:fsa]{fsa} to inherit lifecycle operations; \hyperref[Class:fsaSigInput]{fsaSigInput} to obtain read outcomes; \hyperref[Class:fsaByteQueue]{fsaByteQueue} to publish successful bytes in order; \hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder} to report SDK read failures.\\*
-Ownership and lifetime & Owned by the recorder. Owns one selected signal-input implementation through the interface and shares the session queue. Adapter construction/release and the retry/stop response to failed reads remain TBD. Reading can stop while writing drains pending bytes.\\*
+Ownership and lifetime & Owned by the recorder. Owns one selected signal-input implementation through the interface and shares the session queue. Adapter construction/release remain TBD. Failed reads without confirmed disconnection follow \hyperref[Figure:SequenceReadError]{the approved no-retry, drain-and-close sequence}. Reading can stop while writing drains pending bytes.\\*
 Driving requirements & \RequirementRef{REQ-F-004}; \RequirementRef{REQ-F-005}; \RequirementRef{REQ-F-006}; \RequirementRef{REQ-F-007}; \RequirementRef{REQ-I-002}; \RequirementRef{REQ-D-002}.\\
 \midrule
 Class / interface name & \phantomsection\label{Class:fsaWriter}\label{Class:fsaWorkerWriter}\textbf{fsaWriter} (Class).\\*
 Purpose & Consume pending bytes independently of the progress of reading.\\*
 Responsibilities & Take bytes from the queue, deliver them through the selected output, and release only the accepted bytes. Preserve values and order. Continue processing queued bytes when reading stops; an empty queue is distinct from a completed worker shutdown.\\*
 Principal collaborators & \hyperref[Class:fsa]{fsa} to inherit lifecycle operations; \hyperref[Class:fsaByteQueue]{fsaByteQueue} to obtain and release pending bytes; \hyperref[Class:fsaOutput]{fsaOutput} to deliver raw bytes.\\*
-Ownership and lifetime & Owned by the recorder. Owns one output implementation through its interface and shares the queue. File-write acceptance details, waiting strategy, stop/drain completion and output-error handling remain TBD.\\*
+Ownership and lifetime & Owned by the recorder. Owns one output implementation through its interface and shares the queue. File-write acceptance details, waiting strategy and output-error handling remain TBD. \hyperref[Figure:SequenceLifecycle]{Normal stop completion} follows pending-byte drain and successful file closure.\\*
 Driving requirements & \RequirementRef{REQ-D-002}.\\
 \midrule
 Class / interface name & \phantomsection\label{Class:fsaSigInput}\textbf{fsaSigInput} (Interface).\\*
@@ -172,3 +172,15 @@ traceability register} preserves the stories, use cases, planned tests and
 pending verification associated with those requirements. Additional
 read-failure reporting checks remain pending; current test definitions are
 not expanded or marked Pass by this diagram update.
+
+\paragraph{Runtime interaction cross-links.}
+The approved \hyperref[Figure:SequenceLifecycle]{recording lifecycle},
+\hyperref[Figure:SequenceRecording]{concurrent byte handoff} and
+\hyperref[Figure:SequenceReadError]{read-failure alternative} in
+\ChapterRef{ProcessView} show how these class responsibilities collaborate.
+The selected generic read-error policy is no automatic retry: stop new reads,
+drain pending bytes, close the file and report an error outcome. Normal
+operator stop drains and closes before normal completion.
+
+
+\noindent The \hyperref[Section:AcquisitionSessionStateMachine]{session lifecycle explanation} and Figure~\ref{Figure:AcquisitionSessionStateMachine} define the legal states and guarded transitions for this structure.

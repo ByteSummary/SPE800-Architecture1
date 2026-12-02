@@ -1,0 +1,44 @@
+\begin{tikzpicture}[x=0.7cm,y=1cm,
+ life/.style={densely dashed,draw=gray!65,line width=0.45pt},
+ msg/.style={-{Stealth[length=4pt]},line width=0.65pt},
+ signal/.style={-{Straight Barb[length=4pt]},line width=0.65pt},
+ ret/.style={densely dashed,-{Straight Barb[length=4pt]},line width=0.6pt},
+ msglabel/.style={font=\scriptsize,fill=white,inner sep=1.5pt,align=center},
+ note/.style={draw=gray!65,fill=gray!5,font=\scriptsize,align=left,inner sep=4pt}]
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (reader) at (0,0) {\hyperref[Class:fsaReader]{reader}};
+\draw[life] (reader.south) -- (0,-14.6);
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (session) at (4.7,0) {\hyperref[Class:fsaAcquisitionSessionRecorder]{session}};
+\draw[life] (session.south) -- (4.7,-14.6);
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (cmd) at (9.4,0) {\hyperref[Class:fsaCommander]{commander}};
+\draw[life] (cmd.south) -- (9.4,-14.6);
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (cli) at (14.1,0) {\hyperref[Class:fsaCLIReporter]{reporter}};
+\draw[life] (cli.south) -- (14.1,-14.6);
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (op) at (18.8,0) {Operator};
+\draw[life] (op.south) -- (18.8,-14.6);
+\node[note,text width=14.350cm] at (9.4,-1.2) {\textbf{Guard:} SDK read status $\ne$ FT\_OK and no confirmed disconnection. Error record = status, requested count, actual count. Failed-read bytes are not published. A read error alone does not prove disconnection.};
+\draw[signal] (0,-2.5) -- (4.7,-2.5);
+\node[msglabel,anchor=south,text width=3.115cm] at (2.35,-2.44) {onWorkerReadFailure\\(error)};
+\draw[signal] (4.7,-3.4) -- (9.4,-3.4);
+\node[msglabel,anchor=south,text width=3.115cm] at (7.050000000000001,-3.34) {onSessionReadFailure\\(error)};
+\draw[msg] (9.4,-4.3) -- (14.1,-4.3);
+\node[msglabel,anchor=south,text width=3.115cm] at (11.75,-4.24) {reportReadFailure\\(error)};
+\draw[signal] (14.1,-5.2) -- (18.8,-5.2);
+\node[msglabel,anchor=south,text width=3.115cm] at (16.45,-5.140000000000001) {CLI: read failed; finishing queued data};
+\draw[msg] (9.4,-6.1) -- (4.7,-6.1);
+\node[msglabel,anchor=south,text width=3.115cm] at (7.050000000000001,-6.04) {finish session with error; no retry};
+\draw[signal] (4.7,-7.0) -- (0,-7.0);
+\node[msglabel,anchor=south,text width=3.115cm] at (2.35,-6.94) {stop new reads};
+\draw[ret] (0,-7.9) -- (4.7,-7.9);
+\node[msglabel,anchor=south,text width=3.115cm] at (2.35,-7.840000000000001) {producer finished};
+\draw[draw=black!70,fill=white] (-1.45,-8.55) rectangle (20.25,-10.4);
+\draw[draw=black!70,fill=gray!8] (-1.45,-8.55) rectangle (-0.6,-8.97);
+\node[font=\scriptsize\bfseries,inner sep=0pt] at (-1.025,-8.760000000000002) {ref};
+\node[font=\scriptsize,anchor=north,align=center,inner sep=0pt,text width=14.770cm] at (9.4,-9.09) {\hyperref[Figure:SequenceLifecycle]{Reuse the drain/close coordination in Figure~\ref*{Figure:SequenceLifecycle}}\par Mark producer ended; writer drains pending bytes; close the file.\par Writer is not stopped merely because the reader stops. Carry an error outcome through completion.};
+\draw[ret] (4.7,-11.3) -- (9.4,-11.3);
+\node[msglabel,anchor=south,text width=3.115cm] at (7.050000000000001,-11.24) {finished(error)\\queue empty; file closed};
+\draw[msg] (9.4,-12.2) -- (14.1,-12.2);
+\node[msglabel,anchor=south,text width=3.115cm] at (11.75,-12.139999999999999) {reportStatus(finished with error)};
+\draw[signal] (14.1,-13.1) -- (18.8,-13.1);
+\node[msglabel,anchor=south,text width=3.115cm] at (16.45,-13.04) {CLI: recording finished with error};
+\node[note,text width=14.350cm] at (9.4,-14.25) {This is not normal successful completion. No automatic retry is chosen for this generic SDK error. Confirmed disconnection follows the separate approved recovery use case (UC-004), rather than being inferred from error status.};
+\end{tikzpicture}

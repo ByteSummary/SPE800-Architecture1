@@ -1,0 +1,70 @@
+\begin{tikzpicture}[x=0.6cm,y=1cm,
+ life/.style={densely dashed,draw=gray!65,line width=0.45pt},
+ msg/.style={-{Stealth[length=4pt]},line width=0.65pt},
+ signal/.style={-{Straight Barb[length=4pt]},line width=0.65pt},
+ ret/.style={densely dashed,-{Straight Barb[length=4pt]},line width=0.6pt},
+ msglabel/.style={font=\scriptsize,fill=white,inner sep=1.5pt,align=center},
+ note/.style={draw=gray!65,fill=gray!5,font=\scriptsize,align=left,inner sep=4pt}]
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (reader) at (0,0) {\hyperref[Class:fsaReader]{reader}};
+\draw[life] (reader.south) -- (0,-18.5);
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (input) at (3.5,0) {\hyperref[Class:fsaSigInputFTD2XX]{input adapter}};
+\draw[life] (input.south) -- (3.5,-18.5);
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (sdk) at (7,0) {FTDI SDK};
+\draw[life] (sdk.south) -- (7,-18.5);
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (queue) at (10.5,0) {\hyperref[Class:fsaByteQueue]{queue}};
+\draw[life] (queue.south) -- (10.5,-18.5);
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (writer) at (14,0) {\hyperref[Class:fsaWriter]{writer}};
+\draw[life] (writer.south) -- (14,-18.5);
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (output) at (17.5,0) {\hyperref[Class:fsaOutputFile]{output}};
+\draw[life] (output.south) -- (17.5,-18.5);
+\node[draw,fill=white,align=center,minimum width=1.6cm,minimum height=0.6cm,inner sep=2pt,font=\scriptsize] (storage) at (21,0) {file storage};
+\draw[life] (storage.south) -- (21,-18.5);
+\draw[draw=black!70] (-1.5,-0.85) rectangle (22.5,-18.3);
+\node[draw=black!70,fill=white,anchor=north west,font=\scriptsize\bfseries,inner sep=3pt] at (-1.5,-0.85) {par};
+\node[anchor=north west,font=\scriptsize,fill=white,inner sep=2pt] at (0.0,-0.84) {Independent reading and recording; branch placement does not serialize the loops};
+\draw[draw=black!70] (-1.15,-1.35) rectangle (22.15,-9.95);
+\node[draw=black!70,fill=white,anchor=north west,font=\scriptsize\bfseries,inner sep=3pt] at (-1.15,-1.35) {loop};
+\node[anchor=north west,font=\scriptsize,fill=white,inner sep=2pt] at (0.3500000000000001,-1.34) {Producer: while acquisition permits new reads};
+\draw[msg] (0,-2.2) -- (3.5,-2.2);
+\node[msglabel,anchor=south,text width=2.700cm] at (1.75,-2.14) {next()};
+\draw[msg] (3.5,-2.95) -- (7,-2.95);
+\node[msglabel,anchor=south,text width=2.700cm] at (5.25,-2.89) {FT\_Read(n), n $\geq$ 1};
+\draw[ret] (7,-3.7) -- (3.5,-3.7);
+\node[msglabel,anchor=south,text width=2.700cm] at (5.25,-3.64) {status, k, bytes};
+\draw[ret] (3.5,-4.45) -- (0,-4.45);
+\node[msglabel,anchor=south,text width=2.700cm] at (1.75,-4.390000000000001) {read outcome};
+\draw[draw=black!70] (-0.85,-4.85) rectangle (21.85,-9.65);
+\node[draw=black!70,fill=white,anchor=north west,font=\scriptsize\bfseries,inner sep=3pt] at (-0.85,-4.85) {alt};
+\node[anchor=north west,font=\scriptsize,fill=white,inner sep=2pt] at (0.65,-4.84) {[status = FT\_OK and k $>$ 0]};
+\draw[msg] (0,-5.65) -- (10.5,-5.65);
+\node[msglabel,anchor=south,text width=6.150cm] at (5.25,-5.590000000000001) {push(actual returned bytes[0:k])};
+\draw[ret] (10.5,-6.3) -- (0,-6.3);
+\node[msglabel,anchor=south,text width=6.150cm] at (5.25,-6.24) {accepted: queue now retains the bytes};
+\node[msglabel,text width=5.280cm] at (16,-6.0) {k = n: completed read; 0 $<$ k $<$ n: partial timeout.\par Both publish actual bytes and continue.};
+\draw[densely dashed] (-.85,-6.65) -- (21.85,-6.65);
+\node[note,text width=12.300cm] at (10.5,-7.15) {\textbf{[status = FT\_OK and k = 0]} Empty timeout: enqueue nothing; continue reading.};
+\draw[densely dashed] (-.85,-7.65) -- (21.85,-7.65);
+\draw[draw=black!70,fill=white] (-0.5,-7.95) rectangle (21.5,-9.35);
+\draw[draw=black!70,fill=gray!8] (-0.5,-7.95) rectangle (0.35,-8.370000000000001);
+\node[font=\scriptsize\bfseries,inner sep=0pt] at (-0.07500000000000001,-8.16) {ref};
+\node[font=\scriptsize,anchor=north,align=center,inner sep=0pt,text width=12.840cm] at (10.5,-8.49) {\textbf{[status $\ne$ FT\_OK]} No failed-read payload enters the queue.\par\hyperref[Figure:SequenceReadError]{Read-failure reporting and selected error shutdown --- Figure~\ref*{Figure:SequenceReadError}}};
+\draw[densely dashed] (-1.5,-10.25) -- (22.5,-10.25);
+\draw[draw=black!70] (-1.15,-10.7) rectangle (22.15,-17.95);
+\node[draw=black!70,fill=white,anchor=north west,font=\scriptsize\bfseries,inner sep=3pt] at (-1.15,-10.7) {loop};
+\node[anchor=north west,font=\scriptsize,fill=white,inner sep=2pt] at (0.3500000000000001,-10.69) {Consumer: repeat until producer ended and queue drained};
+\draw[msg] (14,-11.6) -- (10.5,-11.6);
+\node[msglabel,anchor=south,text width=2.700cm] at (12.25,-11.54) {next bytes};
+\draw[ret] (10.5,-12.4) -- (14,-12.4);
+\node[msglabel,anchor=south,text width=2.700cm] at (12.25,-12.34) {pending bytes};
+\draw[msg] (14,-13.2) -- (17.5,-13.2);
+\node[msglabel,anchor=south,text width=2.700cm] at (15.75,-13.139999999999999) {deliver(bytes)};
+\draw[msg] (17.5,-14.0) -- (21,-14.0);
+\node[msglabel,anchor=south,text width=2.700cm] at (19.25,-13.94) {write raw bytes};
+\draw[ret] (21,-14.8) -- (17.5,-14.8);
+\node[msglabel,anchor=south,text width=2.700cm] at (19.25,-14.74) {accepted count a};
+\draw[ret] (17.5,-15.6) -- (14,-15.6);
+\node[msglabel,anchor=south,text width=2.700cm] at (15.75,-15.54) {accepted count a};
+\draw[msg] (14,-16.4) -- (10.5,-16.4);
+\node[msglabel,anchor=south,text width=2.700cm] at (12.25,-16.34) {releaseAccepted(a)};
+\node[note,text width=12.300cm] at (10.5,-17.3) {Queue releases only accepted bytes. Unaccepted bytes remain pending. When temporarily empty, the writer waits; only producer-ended AND empty completes the drain. Waiting/locking and partial-write details remain TBD.};
+\end{tikzpicture}

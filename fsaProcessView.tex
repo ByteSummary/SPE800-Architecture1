@@ -8,9 +8,10 @@ Explain how the system behaves while it is running.
 
 \section{Revision 0.2 Scope Notice}
 \label{Section:DeferredProcessView}
-\begin{fsaNote}[Deferred project content --- template reference only]
-This chapter is retained in the complete document as template guidance.
-Its sample artifacts, IDs, priorities, statuses, versions, outcomes, and
+\begin{fsaNote}[Approved sequence diagrams and retained template guidance]
+The approved recording sequences and acquisition-session state machine are project content. The retained example
+state model is template guidance. Its sample artifacts, IDs, priorities,
+statuses, versions, outcomes, and
 approval examples do not describe the FTDI245R project. In particular, any
 sample Done, Pass, or release entry is not implementation, verification,
 validation, or approval evidence for this project. Detailed project content
@@ -21,5 +22,183 @@ decisions and unresolved items.
 
 \section{How to Use This Chapter}
 Describe runtime behavior, concurrency, state transitions, workflows, error handling, and significant sequences. Use activity, sequence, or state diagrams when prose is insufficient.
+
+\section{Recording Sequence Diagrams}
+\label{Section:RecordingSequences}
+\index{UML!recording sequence diagrams}
+\index{shutdown!drain before completion}
+\textbf{Design question:} How do an operator's start and stop requests,
+concurrent acquisition/file recording, byte-ownership transfers and SDK
+read-failure reporting produce a completed recording or an explicit error
+outcome without discarding pending bytes?
+
+The approved interaction is split into three linked UML sequence diagrams:
+Figure~\ref{Figure:SequenceLifecycle} shows start/stop coordination,
+Figure~\ref{Figure:SequenceRecording} shows representative producer/consumer
+repetition and storage delivery, and Figure~\ref{Figure:SequenceReadError}
+shows the SDK-error alternative. Participant role names link to the canonical
+\hyperref[Table:PipelineClassResponsibilities]{class responsibility register};
+the \hyperref[Figure:PipelineUMLClassView]{class view} supplies their structure.
+The \texttt{par} operands contain independently repeating loops, not a
+lockstep read-then-write cycle. Horizontal/vertical paths preserve
+\hyperref[Requirement:DOCTIKZ002]{the orthogonal-routing policy}.
+
+\paragraph{Chosen stop and error policies.}
+On operator stop, stop new reads, reconcile the final in-flight read result,
+mark the producer ended, drain all successfully acquired pending bytes, close
+the file, and only then report normal completion. An empty queue alone does
+not stop the writer while the producer may still publish. Reading stopping
+does not automatically stop writes; pending bytes remain available to drain.
+
+For an SDK read error without confirmed disconnection, the reader notifies
+the session recorder, which forwards the failure to the commander and CLI
+reporter. The chosen policy is no automatic retry: stop new reads, drain the
+queue, close the file, and report a finished-with-error outcome. No failed-read
+payload is published, and the error outcome is not normal successful
+completion. Confirmed disconnection remains the separate recovery scenario
+in \UseCaseRef{UC-004}; an SDK error alone does not establish disconnection.
+\texttt{FT\_OK} partial/empty timeouts remain distinct: deliver only actual
+returned bytes, if any, and continue acquisition.
+
+\paragraph{Handoff and scenario boundary.}
+Queue acceptance transfers logical retention of successfully read bytes from
+the reader to the byte queue. The writer receives readable bytes while they
+remain queue-owned. Only accepted output bytes are released by
+releaseAccepted(a); unaccepted bytes remain pending. File preparation,
+delivery and closure succeed in the normal scenario; file acceptance is not
+an implied power-loss durability guarantee. Representative coordination
+messages do not prescribe a thread, event transport or concrete API.
+The start request represents launching/enabling recording under the approved
+\hyperref[Section:ProjectStartupPrerequisites]{startup prerequisites}.
+First-connection automatic start in \UseCaseRef{UC-003} can invoke the same
+session path without a separate start command.
+
+These sequences elaborate \UseCaseRef{UC-001} and \UseCaseRef{UC-002}, the
+stop/drain story \UserStoryRef{US-008}, and the failed-read story
+\UserStoryRef{US-012}. They support the existing requirement allocations in
+\hyperref[Table:ProjectRequirementTraceability]{Traceability}; implementation,
+tests and verification results are not changed by their insertion.
+
+\begin{figure}[p]
+\centering
+\resizebox{0.98\linewidth}{!}{\input{TikZ/fsaProcessView/fsaSequenceLifecycle.tex}}
+\caption{UML sequence diagram of operator start, concurrent recording,
+stop request, pending-byte drain, file closure and normal completion;
+the recording interaction is expanded in Figure~\ref{Figure:SequenceRecording}.}
+\label{Figure:SequenceLifecycle}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\resizebox{0.96\linewidth}{!}{\input{TikZ/fsaProcessView/fsaSequenceRecording.tex}}
+\caption{UML sequence diagram using par, loop and alt fragments for concurrent
+SDK reads, queue ownership handoff, raw-byte storage delivery and timeouts;
+the SDK-error branch refers to Figure~\ref{Figure:SequenceReadError}.}
+\label{Figure:SequenceRecording}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\resizebox{0.98\linewidth}{!}{\input{TikZ/fsaProcessView/fsaSequenceReadError.tex}}
+\caption{UML sequence diagram of SDK read-failure propagation through the
+session recorder, commander and CLI reporter, followed by drain/close and an
+explicit error outcome; it reuses the shutdown coordination in
+Figure~\ref{Figure:SequenceLifecycle}.}
+\label{Figure:SequenceReadError}
+\end{figure}
+\clearpage
+
+\section{Acquisition Session State Machine}
+\label{Section:AcquisitionSessionStateMachine}
+\index{UML!acquisition session state machine}
+\index{acquisition session!lifecycle}
+\index{Dequeue state}
+\textbf{Design question:} When can the session start, record, stop and finish,
+and how does an SDK read error change its outcome while preserving pending bytes?
+Figure~\ref{Figure:AcquisitionSessionStateMachine} defines the lifecycle of
+\hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder},
+which realizes \hyperref[Class:fsaAcquisitionSession]{fsaAcquisitionSession}.
+The \hyperref[Figure:PipelineUMLClassView]{class view} and
+\hyperref[Table:PipelineClassResponsibilities]{responsibility register}
+define its collaborators. The \hyperref[Figure:SequenceLifecycle]{lifecycle},
+\hyperref[Figure:SequenceRecording]{concurrent handoff} and
+\hyperref[Figure:SequenceReadError]{SDK-error sequences} show the corresponding interactions.
+
+\paragraph{Legal states and normal lifecycle.}
+\textbf{Idle} awaits a start request. \textbf{Starting} prepares the input and
+file output; reads begin only when both are ready. \textbf{Recording} runs
+\hyperref[Class:fsaReader]{fsaReader} and \hyperref[Class:fsaWriter]{fsaWriter}
+independently. \textbf{Stopping} prevents new reads and reconciles the final
+in-flight read while the writer continues. \textbf{Dequeue} means that the
+reader has ended and the writer delivers all pending
+\hyperref[Class:fsaByteQueue]{fsaByteQueue} bytes through
+\hyperref[Class:fsaOutputFile]{fsaOutputFile}; only accepted bytes are released.
+\textbf{Closing} waits for successful file closure. \textbf{Completed} reports
+normal completion only after no pending bytes or writes remain and the file is
+closed. The initial solid dot enters Idle; final bullseyes end this one-session
+state machine. No restart transition is implied.
+
+\paragraph{Triggers, guards and effects.}
+Transitions use \textit{event [guard] / effect}; an untriggered transition is
+a completion transition. Entry actions run on entry; do activities remain
+active in the state. \hyperref[Class:fsaCommander]{fsaCommander}.start()
+invokes the session start operation subject to the
+\hyperref[Section:ProjectStartupPrerequisites]{installation/configuration prerequisites}.
+The setupSucceeded event requires inputReady and outputOpen; its effect starts
+both workers. First-connection automatic start in \UseCaseRef{UC-003} can invoke
+the same path. A commander stop request invokes session stop, blocks new reads
+and retains the normal outcome. producerFinished is raised after the final read
+has settled, including publication of successfully read bytes. drainFinished is
+raised when the producer has ended, pendingBytes is zero and no write is in
+flight, including when Dequeue is entered with an already empty queue.
+fileClosed denotes successful closure, rather than a closure request, and the
+latched outcome selects Completed or Finished with error. Coordination event
+names are descriptive and do not establish additional concrete class operations.
+
+\paragraph{SDK read-error handling.}
+\textbf{SDK read error} latches an error outcome and blocks new reads. The
+notification follows \hyperref[Class:fsaReader]{fsaReader} to
+\hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder},
+\hyperref[Class:fsaCommander]{fsaCommander} and
+\hyperref[Class:fsaCLIReporter]{fsaCLIReporter}. Its completion transition enters
+Stopping, followed by Dequeue and Closing, then \textbf{Finished with error}.
+There is no automatic retry. A final in-flight read error during Stopping
+takes the same path; shutdown does not reset the error outcome. Failed-read
+payload is not enqueued. Successful pending bytes remain available to the writer.
+FT\_OK with a positive actual count publishes only those bytes; FT\_OK with a
+zero count publishes nothing. Both continue Recording, so partial/empty timeouts
+are not SDK errors. The sdkReadError guard excludes confirmed disconnection,
+whose automatic recovery remains \UseCaseRef{UC-004}; SDK status alone does not
+prove disconnection.
+
+\paragraph{Boundary, drivers and unresolved decisions.}
+Queue retention continues until output acceptance, which does not imply power-loss
+durability. An empty queue does not imply shutdown while the reader may publish.
+The model elaborates \RequirementRef{REQ-F-008}, \RequirementRef{REQ-D-002},
+\RequirementRef{REQ-F-004} through \RequirementRef{REQ-F-007}, and the approved
+\hyperref[Section:RecordingSequences]{stop/error policies}. Explicit Dequeue and
+Closing states distinguish a stop request from completed output; immediate writer
+termination would leave pending bytes unwritten. This adds coordination and
+producer-ended/acceptance conditions. The view assumes successful startup and
+storage operations; startup, write, disk-full and close-failure responses remain
+TBD, as do numerical timing/resource limits, read interruption and synchronization
+mechanisms (decision co-owners: Joel Murphy and Jason Lefler). These unresolved
+failures have no implied normal-completion transition. No implementation version
+or test result is asserted.
+
+\clearpage
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\resizebox{0.98\linewidth}{!}{\input{TikZ/fsaProcessView/fsaAcquisitionSessionStateMachine.tex}}
+\caption{UML state machine diagram of fsaAcquisitionSessionRecorder: guarded
+startup, concurrent recording, stop reconciliation, Dequeue of pending bytes,
+file closure and distinct normal/error outcomes. SDK read errors follow the
+reporting and shutdown interactions in Figure~\ref{Figure:SequenceReadError}.}
+\label{Figure:AcquisitionSessionStateMachine}
+\end{figure}
+\end{landscape}
+\clearpage
+
 \section{Example State Model}
 Request states are Draft, Submitted, Under Review, Approved, Rejected, and Cancelled. Submission moves Draft to Submitted only when required data is valid. Approval and rejection are terminal except for an authorized correction workflow.

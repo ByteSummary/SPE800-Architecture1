@@ -66,8 +66,7 @@ decisions. Retained template mappings are reference only, not project evidence.
 Joel Murphy and Jason Lefler own these decisions before requirement and test
 allocations can be completed.
 \begin{itemize}
-\item \UserStoryRef{US-008}, \ValidationRef{VAL-010}: decide the stop action
-and the disposition of pending bytes under the
+\item \UserStoryRef{US-008}, \ValidationRef{VAL-010}: the approved \hyperref[Figure:SequenceLifecycle]{stop sequence} stops new reads, drains pending bytes and closes the file before completion. Concrete stop signaling remains TBD under the
 \hyperref[Section:ProjectAcquisitionConditions]{acquisition conditions}.
 \item \UserStoryRef{US-009}, \ValidationRef{VAL-011}: decide how the
 \hyperref[Table:ProjectInterfaces]{consumer interface} signals a stall and
@@ -99,8 +98,22 @@ back to its driving requirements; no requirement ID or lifecycle status is
 changed. \UseCaseRef{UC-001} supplies acquisition/recording and
 \UseCaseRef{UC-002} supplies read-outcome handling. The additional
 \UserStoryRef{US-012} / \ValidationRef{VAL-014} reporting scenario now has a
-logical route through reader, recorder, commander and CLI reporter. Retry,
-detailed diagnostics and additional verification tests remain pending.
+logical route through reader, recorder, commander and CLI reporter. The approved \hyperref[Figure:SequenceReadError]{error sequence} selects no automatic retry and drain/close before an error outcome. Detailed diagnostics and additional verification tests remain pending.
+
+
+\paragraph{Approved recording interactions.}
+\label{Section:SequenceTraceability}
+\hyperref[Figure:SequenceLifecycle]{Lifecycle coordination} elaborates
+\UseCaseRef{UC-001}, \UseCaseRef{UC-003}, \UserStoryRef{US-008} and
+\RequirementRef{REQ-F-008}. \hyperref[Figure:SequenceRecording]{Concurrent
+recording and byte handoff} elaborates \RequirementRef{REQ-D-002},
+\RequirementRef{REQ-I-002}, and \RequirementRef{REQ-F-004} through
+\RequirementRef{REQ-F-007}. \hyperref[Figure:SequenceReadError]{SDK read-failure
+reporting and error shutdown} elaborates \UseCaseRef{UC-002} and
+\UserStoryRef{US-012}; confirmed disconnection remains \UseCaseRef{UC-004}.
+The \hyperref[Table:PipelineClassResponsibilities]{class register} supplies
+the static allocation. Existing test/verification/validation IDs and statuses
+are preserved; the diagrams are not execution evidence.
 
 \section{How to Use This Chapter}
 Maintain the canonical mapping from stakeholder need or approved constraint through requirement, design decision, implementation, test, verification, validation, and release evidence. Review both missing backward links and missing forward links.
@@ -141,3 +154,5 @@ use case is incomplete.
 \UserStoryRef{US-003} & \hyperref[Section:RetiredTemplateRequirements]{Removed template requirement} & \hyperref[Section:RetiredTemplateUseCases]{Template mapping retired} & \TestCaseRef{TC-009} & \VerificationRef{VER-009} & \ValidationRef{VAL-003}\\
 \end{tabularx}
 \end{landscape}
+
+\paragraph{Approved acquisition-session states.} The \hyperref[Figure:AcquisitionSessionStateMachine]{UML state machine} and \hyperref[Section:AcquisitionSessionStateMachine]{lifecycle explanation} elaborate the existing recording-sequence allocations, including \RequirementRef{REQ-F-008}, \RequirementRef{REQ-D-002} and read classification in \RequirementRef{REQ-F-004} through \RequirementRef{REQ-F-007}. This architecture view does not change test or verification status.
