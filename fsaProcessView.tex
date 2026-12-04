@@ -145,23 +145,29 @@ active in the state. \hyperref[Class:fsaCommander]{fsaCommander}.start()
 invokes the session start operation subject to the
 \hyperref[Section:ProjectStartupPrerequisites]{installation/configuration prerequisites}.
 The setupSucceeded event requires inputReady and outputOpen; its effect starts
-both workers. First-connection automatic start in \UseCaseRef{UC-003} can invoke
+both worker loops. Input and output preparation happen in Starting before either
+loop starts, as shown in Figure~\ref{Figure:SequenceLifecycle}. First-connection automatic start in \UseCaseRef{UC-003} can invoke
 the same path. A commander stop request invokes session stop, blocks new reads
 and retains the normal outcome. producerFinished is raised after the final read
 has settled, including publication of successfully read bytes. drainFinished is
 raised when the producer has ended, pendingBytes is zero and no write is in
 flight, including when Dequeue is entered with an already empty queue.
 fileClosed denotes successful closure, rather than a closure request, and the
-latched outcome selects Completed or Finished with error. Coordination event
+latched outcome selects Completed or Finished with error. finishWithErrorRequested denotes the commander's no-retry error-shutdown
+request in Figure~\ref{Figure:SequenceReadError}. Coordination event
 names are descriptive and do not establish additional concrete class operations.
 
 \paragraph{SDK read-error handling.}
-\textbf{SDK read error} latches an error outcome and blocks new reads. The
-notification follows \hyperref[Class:fsaReader]{fsaReader} to
+\textbf{SDK read error} preserves successful queued bytes and reports the failure
+through \hyperref[Class:fsaReader]{fsaReader},
 \hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder},
 \hyperref[Class:fsaCommander]{fsaCommander} and
-\hyperref[Class:fsaCLIReporter]{fsaCLIReporter}. Its completion transition enters
-Stopping, followed by Dequeue and Closing, then \textbf{Finished with error}.
+\hyperref[Class:fsaCLIReporter]{fsaCLIReporter}, following
+Figure~\ref{Figure:SequenceReadError}. The commander then requests error shutdown;
+the finishWithErrorRequested event latches outcome := error and enters Stopping.
+Stopping blocks new reads and requests the reader to stop, followed by Dequeue,
+Closing and \textbf{Finished with error}. This makes the reporting-before-stop
+order explicit rather than imposing an earlier immediate read-blocking effect.
 There is no automatic retry. A final in-flight read error during Stopping
 takes the same path; shutdown does not reset the error outcome. Failed-read
 payload is not enqueued. Successful pending bytes remain available to the writer.
@@ -190,7 +196,7 @@ or test result is asserted.
 \begin{landscape}
 \begin{figure}[p]
 \centering
-\resizebox{0.98\linewidth}{!}{\input{TikZ/fsaProcessView/fsaAcquisitionSessionStateMachine.tex}}
+\resizebox{!}{0.80\textheight}{\input{TikZ/fsaProcessView/fsaAcquisitionSessionStateMachine.tex}}
 \caption{UML state machine diagram of fsaAcquisitionSessionRecorder: guarded
 startup, concurrent recording, stop reconciliation, Dequeue of pending bytes,
 file closure and distinct normal/error outcomes. SDK read errors follow the

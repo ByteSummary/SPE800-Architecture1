@@ -25,14 +25,19 @@
 \node[msglabel,anchor=south,text width=2.700cm] at (1.75,-1.19) {Start recording request};
 \draw[msg] (3.5,-2.05) -- (7,-2.05);
 \node[msglabel,anchor=south,text width=2.700cm] at (5.25,-1.9899999999999998) {start()};
-\draw[signal] (7,-2.85) -- (17.5,-2.85);
-\node[msglabel,anchor=south,text width=5.535cm] at (12.25,-2.79) {start writer role (independent loop)};
-\draw[msg] (17.5,-3.65) -- (21,-3.65);
-\node[msglabel,anchor=south,text width=2.700cm] at (19.25,-3.59) {prepare output};
-\draw[ret] (21,-4.4) -- (17.5,-4.4);
-\node[msglabel,anchor=south,text width=2.700cm] at (19.25,-4.340000000000001) {ready};
-\draw[signal] (7,-5.15) -- (10.5,-5.15);
-\node[msglabel,anchor=south,text width=2.700cm] at (8.75,-5.090000000000001) {start reader role};
+% Starting: prepare both boundaries before either run loop starts.
+\draw[msg] (7,-2.7) -- (10.5,-2.7);
+\node[msglabel,anchor=south,text width=2.7cm] at (8.75,-2.64) {prepare input};
+\draw[ret] (10.5,-3.25) -- (7,-3.25);
+\node[msglabel,anchor=south,text width=2.7cm] at (8.75,-3.19) {input ready};
+\draw[msg] (7,-3.8) -- (21,-3.8);
+\node[msglabel,anchor=south,text width=6.6cm] at (14,-3.74) {prepare output through writer's output interface};
+\draw[ret] (21,-4.35) -- (7,-4.35);
+\node[msglabel,anchor=south,text width=6.6cm] at (14,-4.29) {ready: inputReady and outputOpen};
+\draw[signal] (7,-4.95) -- (17.5,-4.95);
+\node[msglabel,anchor=south,text width=5.5cm] at (12.25,-4.89) {start writer loop};
+\draw[signal] (7,-5.45) -- (10.5,-5.45);
+\node[msglabel,anchor=south,text width=2.7cm] at (8.75,-5.39) {start reader loop};
 \draw[draw=black!70,fill=white] (9.0,-5.65) rectangle (22.6,-6.95);
 \draw[draw=black!70,fill=gray!8] (9.0,-5.65) rectangle (9.85,-6.07);
 \node[font=\scriptsize\bfseries,inner sep=0pt] at (9.425,-5.86) {ref};

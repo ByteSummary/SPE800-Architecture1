@@ -1,69 +1,54 @@
-% Approved view: bounded acquisition lifecycle and approved generic-read-error policy.
-% All connector centerlines are horizontal/vertical; state borders are rounded.
+% Approved lifecycle: compact layout and orthogonal transitions.
 \begingroup
 \newcommand{\fsaSessionState}[5]{%
- \node[draw=#5!75!black,fill=#5!4,rounded corners=5pt,
-  minimum width=6cm,minimum height=2.6cm,inner sep=5pt] (#1) at #2
-  {\begin{tabular}{@{}p{5.5cm}@{}}
-   \multicolumn{1}{c}{\small\bfseries #3}\\\hline
-   \parbox[t]{5.5cm}{\raggedright\footnotesize #4}\\
-  \end{tabular}};
-}
+\node[draw=#5!75!black,fill=#5!4,rounded corners=4pt,inner sep=5pt,
+minimum width=4.8cm,minimum height=1.9cm] (#1) at #2
+{\begin{tabular}{@{}p{4.3cm}@{}}\multicolumn{1}{c}{\small\bfseries #3}\\\hline
+\parbox[t]{4.3cm}{\raggedright\small #4}\\\end{tabular}};}
 \begin{tikzpicture}[x=1cm,y=1cm,
- transition/.style={-{Stealth[length=6pt]},line width=0.8pt},
- fault/.style={transition,draw=red!75!black},
- tlabel/.style={font=\scriptsize,fill=white,inner sep=3pt,align=center},
- terminal/.style={circle,draw=black,double,fill=black,minimum size=0.29cm,inner sep=0pt}]
-\node[circle,fill=black,minimum size=0.22cm,inner sep=0pt] (initial) at (0,14) {};
-\fsaSessionState{idle}{(0,10)}{Idle}{Await a start request.\par No acquisition or recording loop is active.}{blue}
-\fsaSessionState{starting}{(10,10)}{Starting}{entry / outcome := normal;\par prepare \hyperref[Class:fsaSigInputFTD2XX]{fsaSigInputFTD2XX} and \hyperref[Class:fsaOutputFile]{fsaOutputFile}.\par No sample reads before readiness.}{orange}
-\fsaSessionState{recording}{(20,10)}{Recording}{do / \hyperref[Class:fsaReader]{fsaReader} and \hyperref[Class:fsaWriter]{fsaWriter} run independently.\par Internal \hyperref[Class:fsaReader]{fsaReader} read transitions:\par FT\_OK, k $>$ 0 / \hyperref[Class:fsaByteQueue]{fsaByteQueue}.push(bytes).\par FT\_OK, k = 0 / publish nothing.\par Both continue; partial read is not an error.}{blue}
-\fsaSessionState{stopping}{(20,3)}{Stopping}{entry / block new reads; request \hyperref[Class:fsaReader]{fsaReader}.stop().\par Reconcile the final in-flight result.\par Successful final bytes are retained.\par \hyperref[Class:fsaWriter]{fsaWriter} continues; outcome is not reset.}{orange}
-\fsaSessionState{draining}{(10,3)}{Dequeue}{entry / \hyperref[Class:fsaReader]{fsaReader} ended; no future pushes.\par do / \hyperref[Class:fsaWriter]{fsaWriter} drains \hyperref[Class:fsaByteQueue]{fsaByteQueue} through \hyperref[Class:fsaOutputFile]{fsaOutputFile}.deliver(bytes).\par outputAccepted(a) /\par \hyperref[Class:fsaByteQueue]{fsaByteQueue}.releaseAccepted(a).\par Wait for zero pending bytes and no write in flight.}{orange}
-\fsaSessionState{closing}{(0,3)}{Closing}{entry / request \hyperref[Class:fsaOutputFile]{fsaOutputFile} closure.\par Await successful closure.\par No normal completion report yet.}{orange}
-\fsaSessionState{readerror}{(30,3)}{SDK read error}{entry / latch outcome := error; block new reads.\par Retain successful \hyperref[Class:fsaByteQueue]{fsaByteQueue} bytes; publish no failed-read payload.\par Report: \hyperref[Class:fsaReader]{fsaReader}\par $\rightarrow$ \hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder}\par $\rightarrow$ \hyperref[Class:fsaCommander]{fsaCommander}\par $\rightarrow$ \hyperref[Class:fsaCLIReporter]{fsaCLIReporter}.}{red}
-\fsaSessionState{completed}{(0,-4)}{Completed}{entry / report normal completion.\par Producer ended; pending bytes = 0;\par no write in flight; file closed.}{green}
-\fsaSessionState{failed}{(10,-4)}{Finished with error}{entry / report finished-with-error outcome.\par Pending successful bytes were drained;\par file closed. No automatic read retry.}{red}
-\node[terminal] (normalfinal) at (0,-7) {};
-\node[terminal] (errorfinal) at (10,-7) {};
-
-\draw[transition] (initial.south) -- (idle.north);
+transition/.style={-{Stealth[length=6pt]},line width=0.8pt},
+fault/.style={transition,draw=red!75!black},
+tlabel/.style={font=\footnotesize,fill=white,inner sep=3pt,align=center},
+terminal/.style={circle,draw=black,double,fill=black,minimum size=0.29cm,inner sep=0pt}]
+\node[circle,fill=black,minimum size=0.22cm,inner sep=0pt] (initial) at (0,16) {};
+\fsaSessionState{idle}{(0,14)}{Idle}{Await session start.}{blue}
+\fsaSessionState{starting}{(8,14)}{Starting}{entry / outcome := normal;\par prepare input and file output.}{orange}
+\fsaSessionState{recording}{(16,14)}{Recording}{do / \hyperref[Class:fsaReader]{fsaReader} and \hyperref[Class:fsaWriter]{fsaWriter} run independently.\par Successful reads publish actual bytes to \hyperref[Class:fsaByteQueue]{fsaByteQueue}.}{blue}
+\fsaSessionState{readerror}{(8,9.5)}{SDK read error}{entry / retain queued bytes; report failure via session, commander and reporter (Figure~\ref{Figure:SequenceReadError}).\par No failed-read payload.}{red}
+\fsaSessionState{stopping}{(16,5)}{Stopping}{entry / block new reads; request \hyperref[Class:fsaReader]{fsaReader}.stop().\par Settle final read; writer continues. Preserve outcome.}{orange}
+\fsaSessionState{dequeue}{(8,5)}{Dequeue}{do / \hyperref[Class:fsaWriter]{fsaWriter} delivers pending \hyperref[Class:fsaByteQueue]{fsaByteQueue} bytes.\par Release only accepted bytes.}{orange}
+\fsaSessionState{closing}{(0,5)}{Closing}{entry / request \hyperref[Class:fsaOutputFile]{fsaOutputFile} closure.\par Await successful fileClosed.}{orange}
+\fsaSessionState{completed}{(0,0)}{Completed}{entry / report normal completion.}{green}
+\fsaSessionState{failed}{(8,0)}{Finished with error}{entry / report error outcome.\par No automatic read retry.}{red}
+\node[terminal] (normalfinal) at (0,-2) {};
+\node[terminal] (errorfinal) at (8,-2) {};
+\draw[transition] (initial) -- (idle.north);
 \draw[transition] (idle.east) -- (starting.west);
-\node[tlabel,anchor=south,text width=3.7cm] at (5,10.15)
- {\hyperref[Class:fsaCommander]{fsaCommander}.start()\par [prerequisitesMet]};
+\node[tlabel,anchor=south,text width=2.8cm] at (4,14.15) {startRequested\par [prerequisitesMet]};
 \draw[transition] (starting.east) -- (recording.west);
-\node[tlabel,anchor=south,text width=3.7cm] at (15,10.15)
- {setupSucceeded\par [inputReady and outputOpen]\par / start \hyperref[Class:fsaReader]{fsaReader} and \hyperref[Class:fsaWriter]{fsaWriter}};
-\draw[transition] (recording.south) -- (stopping.north);
-\node[tlabel,anchor=west,text width=4.9cm] at (20.35,6.5)
- {\hyperref[Class:fsaCommander]{fsaCommander}.stop()\par / retain normal outcome};
-\draw[transition] (stopping.west) -- (draining.east);
-\node[tlabel,anchor=south,text width=3.7cm] at (15,3.15)
- {producerFinished\par [finalReadSettled]\par / mark producer ended};
-\draw[transition] (draining.west) -- (closing.east);
-\node[tlabel,anchor=south,text width=3.7cm] at (5,3.15)
- {drainFinished\par [pendingBytes = 0 and\par no write in flight]};
-
-% A generic SDK read error is not evidence of hardware disconnection.
-\draw[fault] (recording.east) -- (30,10) -- (readerror.north);
-\node[tlabel,anchor=south,text=red!75!black,text width=6.3cm] at (26.5,10.15)
- {sdkReadError\par [not confirmedDisconnection]};
-\draw[fault] (readerror.west) -- (stopping.east);
-\node[tlabel,anchor=south,text=red!75!black,text width=3.5cm] at (25,3.15)
- {completion transition};
-% The final in-flight read can fail even after an operator stop request.
-\draw[fault] (stopping.south) -- (20,0) -- (30,0) -- (readerror.south);
-\node[tlabel,anchor=north,text=red!75!black,text width=8.5cm] at (25,-0.12)
- {sdkReadError while reconciling the final read\par [not confirmedDisconnection]};
-
-% Distinct terminal reports share the same successful drain/close conditions.
-\draw[transition] (closing.west) -- (-4.2,3) -- (-4.2,-4) -- (completed.west);
-\node[tlabel,anchor=east,text width=3.6cm] at (-4.4,-0.6)
- {fileClosed\par [outcome = normal]};
-\draw[fault] ([xshift=1cm]closing.south) -- (1,-1.4)
- -- (10,-1.4) -- (failed.north);
-\node[tlabel,anchor=south,text=red!75!black,text width=7.8cm] at (5.5,-1.25)
- {fileClosed [outcome = error]};
+\node[tlabel,anchor=south,text width=2.8cm] at (12,14.15) {setupSucceeded\par [inputReady and outputOpen]\par / start both loops};
+\draw[transition] (recording.east) -- (20,14) -- (20,5) -- (stopping.east);
+\node[tlabel,anchor=west,text width=3.2cm] at (20.15,11.8) {stopRequested\par / keep normal outcome};
+% Three separate lanes keep event/guard/effect labels clear of state borders.
+\draw[fault] (recording.south) -- (16,11.65) -- (8,11.65) -- (readerror.north);
+\node[tlabel,anchor=north,text width=4.4cm,text=red!75!black] at (12.7,11.5)
+ {sdkReadError\par [no confirmed disconnection]};
+\draw[fault] (readerror.east) -- (16,9.5) -- (stopping.north);
+\node[tlabel,anchor=south,text width=5.5cm,text=red!75!black] at (13.3,9.65)
+ {finishWithErrorRequested\par / outcome := error};
+% An in-flight error leaves Stopping via a separate port and lower return lane.
+\draw[fault] ([xshift=-0.8cm]stopping.north) -- (15.2,8)
+ -- (11.3,8) -- (11.3,9) -- ([yshift=-0.5cm]readerror.east);
+\node[tlabel,anchor=north,text width=5.2cm,text=red!75!black] at (12.3,7.75)
+ {final read: sdkReadError\par [no confirmed disconnection]};
+\draw[transition] (stopping.west) -- (dequeue.east);
+\node[tlabel,anchor=north,text width=2.8cm] at (12,4.8) {producerFinished\par [finalReadSettled]\par / mark producer ended};
+\draw[transition] (dequeue.west) -- (closing.east);
+\node[tlabel,anchor=south,text width=2.8cm] at (4,5.15) {drainFinished\par [pendingBytes = 0 and no write in flight]};
+\draw[transition] (closing.west) -- (-3.4,5) -- (-3.4,0) -- (completed.west);
+\node[tlabel,anchor=east,text width=3cm] at (-3.6,2.5) {fileClosed\par [outcome = normal]};
+\draw[fault] (closing.south) -- (0,2.3) -- (8,2.3) -- (failed.north);
+\node[tlabel,anchor=south,text width=5.2cm,text=red!75!black] at (5,2.4) {fileClosed [outcome = error]};
 \draw[transition] (completed.south) -- (normalfinal.north);
 \draw[transition] (failed.south) -- (errorfinal.north);
 \end{tikzpicture}

@@ -161,7 +161,7 @@ Class / interface name & \phantomsection\label{Class:fsaOutputFile}\textbf{fsaOu
 Purpose & Combine the file-writing adapter and output-file resource into one component.\\*
 Responsibilities & Realize deliver(bytes), hold the selected file path/handle and write the same raw unsigned bytes without headers or framing. Tell the writer which bytes have been accepted under the eventual output contract; do not equate acceptance with a durability guarantee.\\*
 Principal collaborators & \hyperref[Class:fsaOutput]{fsaOutput} to realize the output contract; \hyperref[Class:fsaWriter]{fsaWriter} to receive bytes and communicate acceptance.\\*
-Ownership and lifetime & Owned through the output interface by the writer worker; owns its file handle and path state, while the filesystem is external. Path selection, opening, partial writes, flush/durability, write-error response and final close policy remain TBD.\\*
+Ownership and lifetime & Owned through the output interface by the writer worker; owns its file handle and path state, while the filesystem is external. Path selection, opening, partial writes, flush/durability, write-error response remain TBD. The approved \hyperref[Figure:SequenceLifecycle]{close policy} is to close only after the reader has ended, all successfully acquired pending bytes have been accepted and no write is in flight; report completion only after successful closure. SDK errors retain an error outcome through this same drain/close path.\\*
 Driving requirements & \RequirementRef{REQ-D-002}; \RequirementRef{REQ-I-002}.\\
 \end{longtable}
 \normalsize

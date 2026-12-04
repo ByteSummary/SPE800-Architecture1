@@ -85,6 +85,63 @@ This logical view does not establish implementation or verification evidence.
 The separately proposed OMS consumer interface and its unresolved choices
 remain unchanged; the depicted concrete output is file recording.
 
+
+\section{Team Design Review}
+\label{Section:TeamDesignReview}
+\index{team design review}
+\index{UML!human review}
+\noindent\textbf{Review date:} December 4, 2026.\par
+The questions follow Section 4.25.5 of the supplied student manual, Version 1.52.
+
+\begin{enumerate}
+\item \begin{minipage}[t]{\linewidth}
+\textbf{Do the sequence diagram's participants correspond to classes or
+roles with matching responsibilities and operations?}\par
+Yes. Each participant maps to a class in the
+\hyperref[Table:PipelineClassResponsibilities]{class responsibility register},
+and each function detailed in the \hyperref[Section:RecordingSequences]{sequence
+diagrams} matches a function that its respective class is designed to handle.
+\end{minipage}
+
+\item \textbf{Does the state machine permit the behavior shown in the sequence,
+including error and shutdown paths?}\par
+Yes. The state machine permits SDK read-error
+reporting, stopping new reads, draining pending data, closing the file and
+reporting the final outcome. No changes were found necessary. The caption of
+Figure~\ref{Figure:AcquisitionSessionStateMachine} links to the sequence diagram
+to support accurate review by users of the manual.
+
+\item \textbf{Who owns acquired data, who may access it concurrently, and when
+can its storage be reused?}\par
+The reader owns incoming bytes until the queue
+accepts them. Once bytes are in the queue, the reader and writer can access the
+queue concurrently. A thread-safe queue implementation is needed to ensure safe
+access across threads. Queued storage can be reused only after file output
+accepts those bytes, preventing overwrites. See
+\hyperref[Class:fsaByteQueue]{fsaByteQueue} and
+\hyperref[Figure:SequenceRecording]{the byte-handoff sequence}.
+
+\item \textbf{What happens to pending data when acquisition stops, and what
+event establishes that shutdown is complete?}\par
+Pending data stays in the queue until the
+writer delivers it to file output. Shutdown is complete when the reader has
+stopped, the queue is empty and the file has closed successfully. See
+\hyperref[Figure:SequenceLifecycle]{the shutdown sequence} and
+\hyperref[Figure:AcquisitionSessionStateMachine]{the session state machine}.
+
+\item \textbf{Which choices follow from requirements, which are design
+decisions, and which remain assumptions?}\par
+\textbf{Pending --- Jason Lefler.} To be completed later by Jason Lefler.
+
+\item \textbf{Does every proposed class have a responsibility-register
+definition, and do its collaborators and ownership agree with the diagram?}\par
+\textbf{Pending --- Jason Lefler.} To be completed later by Jason Lefler.
+
+\item \textbf{Can the team follow links from a scenario or design element to
+the relevant requirement or user-story definition?}\par
+\textbf{Pending --- Jason Lefler.} To be completed later by Jason Lefler.
+\end{enumerate}
+
 \section{How to Use This Chapter}
 Explain the forces that shape the design, the major decisions, alternatives considered, and consequences. Use the 4+1 views only when they help readers answer different architectural questions.
 \section{Decision Template and Example}
