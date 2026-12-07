@@ -74,11 +74,11 @@
 % Reader and writer navigate to the shared pending-byte queue.
 \draw[association] (readerworker.east)
  -- node[cardinality,pos=0.2,above]{1} (-2.65,7)
- -- node[role,pos=0.5,left]{output} (-2.65,4.4)
+ -- node[role,pos=0.5,left]{} (-2.65,4.4)
  -- node[cardinality,pos=0.5,above]{1} (channel.west);
 \draw[association] (writerworker.west)
  -- node[cardinality,pos=0.2,above]{1} (2.65,7)
- -- node[role,pos=0.5,right]{input} (2.65,4.4)
+ -- node[role,pos=0.5,right]{} (2.65,4.4)
  -- node[cardinality,pos=0.5,above]{1} (channel.east);
 
 % Replaceable I/O implementations realize the same interface contracts.

@@ -1,0 +1,20 @@
+% One end-to-end actor goal; associations show participation, not data flow.
+\begin{tikzpicture}[
+actor/.style={draw=black,fill=white,align=center,text width=2.7cm,font=\small,inner sep=4pt},
+association/.style={draw=black,line width=0.7pt}]
+\draw[draw=fsaBlue,line width=0.8pt] (0,0) rectangle (8,7);
+\node[align=center,font=\small\bfseries] at (4,6.35)
+ {FTDI245R acquisition pipeline\\Host command-line application};
+\node[ellipse,draw=fsaBlue,fill=fsaLightBlue,align=center,text width=4.9cm,
+minimum width=5.9cm,minimum height=2.7cm,font=\small] (record) at (4,3.4)
+ {\UseCaseRef{UC-005}\\\textbf{Record sensor data}\\Start acquisition; record samples;\\observe status; stop acquisition};
+\node[actor] (operator) at (-2,5.3)
+ {\guillemotleft actor\guillemotright\\Embedded Engineer\\(operator)};
+\node[actor] (hardware) at (-2,1.45)
+ {\guillemotleft actor\guillemotright\\External acquisition hardware\\Sensor, ADC0804,\\74xx counter, FT245R};
+\node[actor] (storage) at (10.2,3.4)
+ {\guillemotleft actor\guillemotright\\Host filesystem\\(file storage)};
+\draw[association] (operator.east) -- (-0.45,5.3) -- (-0.45,3.4) -- (record.west);
+\draw[association] (hardware.east) -- (-0.25,1.45) |- (record.south west);
+\draw[association] (record.east) -- (storage.west);
+\end{tikzpicture}

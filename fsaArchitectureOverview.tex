@@ -90,7 +90,7 @@ remain unchanged; the depicted concrete output is file recording.
 \label{Section:TeamDesignReview}
 \index{team design review}
 \index{UML!human review}
-\noindent\textbf{Review date:} December 4, 2026.\par
+\noindent\textbf{Review dates:} December 4 and 7, 2026.\par
 The questions follow Section 4.25.5 of the supplied student manual, Version 1.52.
 
 \begin{enumerate}
@@ -129,18 +129,78 @@ stopped, the queue is empty and the file has closed successfully. See
 \hyperref[Figure:SequenceLifecycle]{the shutdown sequence} and
 \hyperref[Figure:AcquisitionSessionStateMachine]{the session state machine}.
 
-\item \textbf{Which choices follow from requirements, which are design
+\item \begin{minipage}[t]{\linewidth}
+\textbf{Which choices follow from requirements, which are design
 decisions, and which remain assumptions?}\par
-\textbf{Pending --- Jason Lefler.} To be completed later by Jason Lefler.
+The following choices follow from requirements: preserve successfully acquired
+bytes unchanged and in order (\RequirementRef{REQ-D-002}), accept one unsigned
+8-bit byte per ADC0804 conversion without framing (\RequirementRef{REQ-I-002}),
+continue uninterrupted acquisition until the user stops it
+(\RequirementRef{REQ-F-008}), and distinguish read outcomes while continuing
+after partial or empty timeouts (\RequirementRef{REQ-F-004} through
+\RequirementRef{REQ-F-007}).\par
+For design decisions, the choices that flowed from this are independent reader
+and writer roles connected by a shared queue, interchangeable input/output
+interfaces, file recording, and command-line reporting. The selected stop policy
+prevents new reads while pending bytes finish writing, then closes the file
+before reporting completion. For an SDK read error without confirmed
+disconnection, the selected policy reports the failure and performs no-retry
+shutdown while preserving pending successful bytes.\par
+Remaining assumptions are buffer capacity, backpressure, synchronization
+mechanisms, sustained sample rate, timeout and acceptance-test durations,
+shutdown timing, platform versions, and storage-failure handling.
+\end{minipage}
 
 \item \textbf{Does every proposed class have a responsibility-register
 definition, and do its collaborators and ownership agree with the diagram?}\par
-\textbf{Pending --- Jason Lefler.} To be completed later by Jason Lefler.
+Yes. Every proposed class is defined inside the responsibility register, and its collaborators and ownership agree with the class diagram.
 
 \item \textbf{Can the team follow links from a scenario or design element to
 the relevant requirement or user-story definition?}\par
-\textbf{Pending --- Jason Lefler.} To be completed later by Jason Lefler.
+Yes, the team can follow links from scenarios and design elements to the relevant requirements and user stories.
 \end{enumerate}
+
+
+\section{Recording Design Choices and Alternatives}
+\label{Section:RecordingDesignRationale}
+\index{design rationale!recording collaboration}
+This explanation complements the existing
+\hyperref[Figure:PipelineUMLClassView]{class-view rationale} and
+\hyperref[Section:CrossViewRequirementSupport]{representative requirement analysis}.
+It records consequences and alternatives for already selected policies and complements the responses in \hyperref[Section:TeamDesignReview]{Team Design Review}.
+
+\paragraph{Independent reading and recording with queued handoff.}
+\hyperref[Class:fsaReader]{The reader},
+\hyperref[Class:fsaByteQueue]{queue} and
+\hyperref[Class:fsaWriter]{writer} separate input progress from pending output,
+supporting \RequirementRef{REQ-D-002} and \UseCaseRef{UC-005}.
+A single read-then-write loop is a simpler alternative, but serializes acquisition
+behind each write. Independent loops allow overlap; the cost is shared storage,
+coordination and safe concurrent access. The queue is not an assumption of
+unlimited capacity, and concurrency alone does not establish a sustainable rate.
+The previously documented interchangeable-input/interface choice remains in
+\ChapterRef{LogicalView}, rather than being defined again here.
+
+\paragraph{Orderly stop rather than immediate writer termination.}
+The selected \hyperref[Figure:SequenceLifecycle]{stop policy} preserves already
+acquired pending bytes while preventing new reads. It supports the preservation
+obligation in \RequirementRef{REQ-D-002} and the operator outcome in
+\UserStoryRef{US-008}. Immediately terminating both workers is simpler and could
+return control sooner, but can leave pending bytes unwritten. Orderly stop instead
+needs producer-ended, output-acceptance and closure coordination; completion
+latency cannot be promised before the unresolved output/timing limits are settled.
+
+\paragraph{Explicit SDK-error shutdown rather than automatic retry.}
+The selected \hyperref[Figure:SequenceReadError]{generic SDK-error policy}
+reports the failure before the commander requests no-retry shutdown, drains
+successful bytes and reports an error outcome. This makes the interruption
+visible while retaining those bytes, as described in \UserStoryRef{US-012}.
+Automatic retry is an alternative, but would need decisions about retryability,
+limits, duplicate/stale bytes and recovery evidence. Those decisions are not
+implicitly made here. Confirmed disconnection remains the distinct
+\UseCaseRef{UC-004} automatic-recovery scenario. Formal reporting/shutdown
+requirement and test allocations remain pending where the canonical traceability
+record identifies them; no new binding obligation or passing result is claimed.
 
 \section{How to Use This Chapter}
 Explain the forces that shape the design, the major decisions, alternatives considered, and consequences. Use the 4+1 views only when they help readers answer different architectural questions.

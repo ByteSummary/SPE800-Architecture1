@@ -62,7 +62,7 @@ are reflected below. Remaining interface, timing and recovery details are TBD
 \textbf{Alternate flow} & A1. Partial/empty timeouts follow \UseCaseRef{UC-002}; acquisition continues.\par A2. Known-sequence acceptance uses both a software-generated source and physical FT245R hardware. Selected Linux, Windows and macOS configurations are planned; execution is pending.\\
 \textbf{Exception flow} & E1. A read failure or interruption follows \UseCaseRef{UC-002}.\par E2. Consumer unavailability/failure requires a policy; retry, discard, persistence, and reporting remain TBD (decision co-owners: Joel Murphy and Jason Lefler).\\
 \textbf{Outcome} & Normal: the known source sequence is accepted unchanged and in order under the agreed conditions. After interruption, completeness is limited by the approved preservation boundary.\\
-\textbf{Postconditions} & Only bytes successfully read into host memory are delivered. User-stop/drain details and consumer-error policy remain TBD (decision co-owners: Joel Murphy and Jason Lefler).\\
+\textbf{Postconditions} & Only bytes successfully read into host memory are delivered. File recording follows the stop/drain policy in \UseCaseRef{UC-005}; the general consumer-error policy remains TBD (decision co-owners: Joel Murphy and Jason Lefler).\\
 \textbf{Mapped tests} & \TestCaseRef{TC-010}; \TestCaseRef{TC-014}; \TestCaseRef{TC-016} (planned; not executed). Decision co-owners: Joel Murphy and Jason Lefler.\\
 \textbf{Diagram / validation} & \hyperref[Figure:UseCaseDiagram]{UML diagram}; \ValidationRef{VAL-004} (known-sequence acquisition).\\
 \textbf{Source / decisions} & TN\_167 Sections 2.1--2.2.1, 2.4 \cite{FTDI_TN167_v1_0}; D2XX Guide v1.3 Section 3.10 \cite{FTDI_D2XX_v1_3}. Constant sample rate value, acceptance-test duration, buffering, concrete consumer API and host/library versions remain TBD (decision co-owners: Joel Murphy and Jason Lefler).\\
@@ -130,10 +130,86 @@ are reflected below. Remaining interface, timing and recovery details are TBD
 \bottomrule
 \end{tabularx}
 
-\paragraph{Retired template mappings.}
+
+\clearpage
+\section{Record Sensor Data to File}
+\label{Section:RecordingUseCase}
+\index{use case!record sensor data}
+\textbf{Design question:} How does an Embedded Engineer start and observe a
+recording, then stop it with pending samples accounted for and a clear final outcome?
+Figure~\ref{Figure:RecordingUseCaseDiagram} models one end-to-end actor goal,
+\UseCaseRef{UC-005}. Start, sample recording, status observation and stop are
+parts of that recording scenario, rather than independent internal operations.
+The \hyperref[Figure:UseCaseDiagram]{existing use-case overview} and its IDs
+remain available. Table~\ref{Table:RecordingUseCase} is this scenario's definition.
+
+\paragraph{System boundary and external participation.}
+The boundary encloses the host acquisition pipeline code base, including its
+reader, queue, writer, session control and CLI reporting. The operator,
+physical acquisition hardware, filesystem, USB stack and host OS services remain
+external under \hyperref[Section:ProjectSystemBoundary]{System Context}.
+The supporting hardware actor groups the sensor, ADC0804, 74xx counter and
+peer FT245R. The sensor supplies a physical signal; conversion and hardware
+timing occur outside the application. The pipeline receives the resulting raw
+bytes through the FT245R/FTD2XX boundary; it does not directly sample an analog
+signal or assume a sensor-command protocol. The filesystem accepts bytes from
+file output and provides storage services. Associations in this diagram show
+participation, not signal direction, electrical wiring or software ownership.
+Timing, resource and device-version constraints remain the existing owned TBDs.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.98\linewidth}{!}{\input{TikZ/fsaUseCases/fsaRecordingUseCaseDiagram.tex}}
+\caption{UML use case diagram of the host acquisition application's end-to-end
+recording goal, covering start, sample recording, status observation and stop,
+with the operator, acquisition hardware and file storage outside its boundary.}
+\label{Figure:RecordingUseCaseDiagram}
+\end{figure}
+\clearpage
+\begingroup
+\small
+\begin{tabularx}{\linewidth}{L{3.0cm}Y}
+\caption{Recording Data Use Case\label{Table:RecordingUseCase}}\\
+\toprule
+\textbf{Field} & \textbf{Definition}\\
+\midrule
+\endfirsthead
+\multicolumn{2}{l}{\small\itshape Recording Data Use Case (continued)}\\
+\toprule\textbf{Field} & \textbf{Definition}\\\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Identifier & \UseCaseID{UC-005}; revision 0.1; Draft for review.\\
+Goal & Record raw sensor samples to a file while the operator can observe status and request an orderly stop.\\
+Actors & Primary: Embedded Engineer (operator). Supporting: external acquisition hardware and host filesystem.\\
+Preconditions & \hyperref[Section:ProjectStartupPrerequisites]{Startup prerequisites} are met; input is supported and available; output can be prepared. Actual hardware/host/library versions, rate, queue capacity and file-path selection remain TBD (Joel Murphy and Jason Lefler).\\
+Trigger & Operator launches/enables recording. Approved first-connection automatic start may invoke the same prepared session path through \UseCaseRef{UC-003}.\\
+Main success flow & 1. Prepare input/output; require inputReady and outputOpen before either worker loop starts.\par
+2. Read and write independently: one unsigned 8-bit byte per conversion, no headers/framing.\par
+3. Queue successful bytes in order; write them unchanged and release only accepted bytes.\par
+4. Present session status through the CLI reporter.\par
+5. On stop, prevent new reads, settle the final read and mark the producer ended.\par
+6. Finish pending writes, close successfully, then report normal completion.\\
+Alternatives & A1. Partial/empty FT\_OK timeouts continue acquisition; enqueue only actual returned bytes, if any (\UseCaseRef{UC-002}).\par
+A2. Generic SDK error: enqueue no failed-read payload. Reader, session, commander and reporter propagate the failure. The commander requests no-retry shutdown: stop new reads, finish pending writes, close and report error.\par
+A3. Confirmed disconnection follows \UseCaseRef{UC-004}, including the existing preservation boundary and automatic reconnection behavior.\par
+A4. Startup or storage failure response remains TBD (Joel Murphy and Jason Lefler); these failures have no assumed successful-completion outcome.\\
+Postconditions & Reader stopped; pending successful bytes accepted unchanged and in order; no write in flight; file closed successfully before normal/error outcome reporting. Output acceptance does not imply power-loss durability.\\
+\end{tabularx}
+\endgroup
+
+\paragraph{Trace and evidence.}
+Stories: \UserStoryRef{US-001}, \UserStoryRef{US-006}, \UserStoryRef{US-008}, \UserStoryRef{US-012}.\par Requirements: \RequirementRef{REQ-F-008}, \RequirementRef{REQ-I-002}, \RequirementRef{REQ-D-002}. Existing planned checks: \TestCaseRef{TC-010}, \TestCaseRef{TC-014}, \TestCaseRef{TC-016} cover constituent acquisition, sample-format and byte-preservation obligations. No execution evidence is asserted.
+
+\clearpage
+\paragraph{Design cross-links.}
+See also \hyperref[Section:CrossViewRequirementSupport]{representative requirement support}, \hyperref[Section:RecordingOpenDecisions]{owned open decisions} and \hyperref[Section:RecordingDesignRationale]{rationale and alternatives}.
+\hyperref[Figure:RecordingUseCaseDiagram]{Use case diagram}; \hyperref[Figure:PipelineUMLClassView]{class view}; \hyperref[Figure:SequenceLifecycle]{lifecycle sequence}; \hyperref[Figure:SequenceRecording]{byte handoff}; \hyperref[Figure:SequenceReadError]{SDK-error sequence}; \hyperref[Figure:AcquisitionSessionStateMachine]{state machine}. Status and stop/error behavior reuse approved design policies; additional requirement allocation remains pending in \hyperref[Section:AdditionalStoryAllocations]{Traceability}.
+
+\paragraph{Retired template use-case references.}
 \label{Section:RetiredTemplateUseCases}
-The former submit-request, view-status, and export-history use cases were
-removed at the owner's direction. Links in the retained template requirement
-and traceability examples target this notice instead of allocating those
-unrelated examples to the project use cases. Project requirement and
-test allocations remain planned or pending with Joel Murphy and Jason Lefler.
+The former submit-request, view-status and export-history examples were removed
+from the instantiated project. References in retained template history,
+traceability and prompt examples lead to this notice. They do not allocate
+those examples to the active FTDI245R use cases. Project scenarios remain
+defined in this chapter, including \UseCaseRef{UC-005}.

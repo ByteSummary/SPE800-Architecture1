@@ -193,7 +193,7 @@ distinguishable by status. Neither read is classified as completed.
 & Should
 & \RequirementRef{REQ-F-004} covers completion classification.
 \UseCaseRef{UC-002} defines the failed-read and empty-timeout flows.
-\hyperref[Section:AdditionalStoryAllocations]{Reporting and retry policy pending}.\\
+\hyperref[Figure:SequenceReadError]{Reporting and no-retry shutdown policy defined}; \hyperref[Section:AdditionalStoryAllocations]{detailed diagnostics and formal allocations pending}.\\
 \end{tabularx}
 \endgroup
 
@@ -220,3 +220,9 @@ story links in the traceability register.
 The project drafts retain explicit pending requirement allocations until
 requirements are developed and reviewed. Their presence does not establish
 complete baseline traceability; the open decisions are assigned to Joel Murphy and Jason Lefler.
+
+\paragraph{Recording-scenario cross-link.}
+\UseCaseRef{UC-005} in \hyperref[Table:RecordingUseCase]{the recording-data table}
+combines \UserStoryRef{US-001}, \UserStoryRef{US-006}, \UserStoryRef{US-008}
+and \UserStoryRef{US-012} into the existing start/record/status/stop scenario.
+The previously identified pending requirement and validation allocations remain pending.
