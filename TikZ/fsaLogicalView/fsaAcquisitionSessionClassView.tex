@@ -45,7 +45,7 @@
     (5.5,14.35) -- (reporter.north);
 
 % Black relations show structural access/ownership, not notification order.
-\draw[association] (controller.east)
+\draw[composition] (controller.east)
  -- node[cardinality,pos=0.08,above]{1}
     node[cardinality,pos=0.92,above]{1} (reporter.west);
 \draw[composition] (controller.west)

@@ -80,14 +80,14 @@ Class / interface name & \phantomsection\label{Class:fsaCommander}\textbf{fsaCom
 Purpose & Provide the command-line acquisition control entry point and the final handoff to reporting.\\*
 Responsibilities & Receive start/stop requests, invoke the session control contract, and receive onSessionReadFailure(error). Forward the error to the CLI reporter; do not perform SDK reads or file writes. Receiving a stop request is distinct from completed shutdown.\\*
 Principal collaborators & \hyperref[Class:fsaAcquisitionSession]{fsaAcquisitionSession} to control one session; \hyperref[Class:fsaCLIReporter]{fsaCLIReporter} to present status and read failures; \hyperref[Class:fsaAcquisitionSessionRecorder]{fsaAcquisitionSessionRecorder} to receive the forwarded read-failure notification.\\*
-Ownership and lifetime & Owns one session implementation through the session interface, as shown by composition. Uses one reporter; reporter allocation, shared/owned lifetime, construction and release mechanisms remain TBD.\\*
+Ownership and lifetime & Owns one session implementation through the session interface, as shown by composition. Creates and owns one \hyperref[Class:fsaCLIReporter]{fsaCLIReporter} during application initialization, before acquisition starts. Keeps the reporter available throughout acquisition and shutdown. Releases it during application shutdown only after the session has finished, final status/error reporting is complete and no further reporting calls can occur.\\*
 Driving requirements & \RequirementRef{REQ-F-008}; \RequirementRef{REQ-F-010}; \RequirementRef{REQ-F-012}; \RequirementRef{REQ-F-013}.\\
 \midrule
 Class / interface name & \phantomsection\label{Class:fsaCLIReporter}\textbf{fsaCLIReporter} (Class).\\*
 Purpose & Combine observable status/error state and command-line presentation in one component.\\*
 Responsibilities & Retain the last read error and print status/error diagnostics. Receive the SDK status and requested/actual byte counts through the proposed error record. Report interruptions without a complete-acquisition claim; do not infer disconnection solely from an SDK error.\\*
 Principal collaborators & \hyperref[Class:fsaCommander]{fsaCommander} to receive reporting calls.\\*
-Ownership and lifetime & Controls its last-read-error state and borrows the command-line output facility. The commander uses one reporter. Its creator, release point, diagnostic format and output-stream binding remain TBD.\\*
+Ownership and lifetime & Controls its last-read-error state and borrows the command-line output facility. Created and owned by \hyperref[Class:fsaCommander]{fsaCommander} during application initialization, before acquisition starts. Remains available throughout acquisition and shutdown. The commander releases it during application shutdown after the session has finished, final status/error reporting is complete and no further reporting calls can occur. Diagnostic format and output-stream binding remain TBD (decision co-owners: Joel Murphy and Jason Lefler).\\*
 Driving requirements & \RequirementRef{REQ-F-012}; \RequirementRef{REQ-F-013}.\\
 \midrule
 Class / interface name & \phantomsection\label{Class:fsaAcquisitionSession}\textbf{fsaAcquisitionSession} (Interface).\\*

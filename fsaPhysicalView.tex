@@ -9,7 +9,8 @@ Describe where the system runs and how deployed elements communicate.
 \section{Revision 0.2 Scope Notice}
 \label{Section:DeferredPhysicalView}
 \begin{fsaNote}[Deferred project content --- template reference only]
-This chapter is retained in the complete document as template guidance.
+Except for \hyperref[Section:HardwarePowerBudgets]{Hardware Power Budgets},
+this chapter is retained in the complete document as template guidance.
 Its sample artifacts, IDs, priorities, statuses, versions, outcomes, and
 approval examples do not describe the FTDI245R project. In particular, any
 sample Done, Pass, or release entry is not implementation, verification,
@@ -23,3 +24,320 @@ decisions and unresolved items.
 Describe deployment nodes, networks, environments, runtime dependencies, trust boundaries, data stores, and operations constraints. Include a deployment diagram for distributed systems.
 \section{Example}
 A browser communicates over TLS with an API service. The API service uses a private database network; backups are encrypted and access is limited to the operations role. Define availability targets, monitoring, and recovery responsibilities.
+
+
+\section{Hardware Power Budgets}
+\label{Section:HardwarePowerBudgets}
+\index{hardware power budgets}
+This section records the responses to Exercise 8.3(a)--(f) in the supplied
+\textit{Software Modeling, Simulation, and Execution}, student version 1.52,
+printed pages 165--166. Signal-pin availability and signal fan-out are
+separate from the USB-fed rail power budget. Questions A--C are populated
+in this revision; Questions D--F are pending.
+
+\subsection{Question A --- Connections and Data-Pin Availability}
+\label{Section:HardwarePowerBudgetA}
+For the ADC read configuration, the ADC0804 drives its eight data outputs
+into the FT245R's eight data pins, all configured as inputs. The following
+mapping preserves bit significance. Module pin numbers refer to the
+UM245R connector, not the FT245R IC package.
+
+\begin{tabularx}{\linewidth}{L{1.0cm}L{2.2cm}L{2.3cm}Y}
+\caption{ADC0804-to-FT245R data-pin mapping for an all-input acquisition byte\label{Table:HardwareAcquisitionPinMapping}}\\
+\toprule
+\textbf{Bit} & \textbf{ADC0804 output pin} & \textbf{UM245R data pin} & \textbf{Direction and FT245R role}\\
+\midrule
+DB0 & 18 & 1 & ADC $\rightarrow$ FT245R input\\
+DB1 & 17 & 5 & ADC $\rightarrow$ FT245R input\\
+DB2 & 16 & 3 & ADC $\rightarrow$ FT245R input\\
+DB3 & 15 & 10 & ADC $\rightarrow$ FT245R input\\
+DB4 & 14 & 2 & ADC $\rightarrow$ FT245R input\\
+DB5 & 13 & 8 & ADC $\rightarrow$ FT245R input\\
+DB6 & 12 & 9 & ADC $\rightarrow$ FT245R input\\
+DB7 & 11 & 6 & ADC $\rightarrow$ FT245R input\\
+\bottomrule
+\end{tabularx}
+
+As Table~\ref{Table:HardwareAcquisitionPinMapping} shows, the FT245R has
+eight data pins. Reading an 8-bit ADC byte requires all eight to be
+configured as inputs, leaving none available to drive output controls.
+Output controls therefore require different wiring or an additional interface:
+\[
+8\text{ available data pins}-8\text{ ADC inputs}
+=0\text{ available output-control pins}.
+\]
+For this analysis, select nominal 5 V operation with a common ground:
+UM245R J2 pins 1--2 connect USB power to VCC, and J1 pins 2--3 select 5 V
+I/O. Connect ADC VCC pin 20 and counter VCC pin 16 to the 5 V rail;
+connect ADC ground pins 8 and 10, counter ground pin 8, and UM245R ground
+pins 7 and 24 to the common reference. These are analysis conditions,
+not confirmation of the installed jumpers. During ADC reading, CS (pin 1)
+and RD (pin 2) are low to enable the ADC data outputs; conversion timing
+and its WR control require separate circuitry.
+
+The shared-output loading test is a separate configuration. Disconnect
+the ADC data connection from UM245R DB0 before configuring DB0 as an
+output, and disable the ADC data outputs by holding RD high. Hold CS low;
+remove any WR-to-INTR feedback connection before externally driving WR.
+
+\begin{tabularx}{\linewidth}{L{2.5cm}L{3.0cm}Y}
+\caption{Separate 5 V shared-output loading-test connections\label{Table:HardwareSharedOutputConnections}}\\
+\toprule
+\textbf{Driver} & \textbf{Receiver} & \textbf{Direction and active level}\\
+\midrule
+FT245R DB0 (UM245R pin 1) & ADC WR (pin 3) & FT245R $\rightarrow$ ADC; active-low pulse, rising edge starts conversion with CS low\\
+Same FT245R output & Counter UP (pin 5) & FT245R $\rightarrow$ counter; rising-edge clock\\
+5 V rail & Counter DOWN (pin 4) & Rail $\rightarrow$ input; hold high\\
+5 V rail & Counter LOAD\# (pin 11) & Rail $\rightarrow$ input; high is inactive\\
+Ground & Counter CLR (pin 14) & Ground $\rightarrow$ input; low is inactive after initialization\\
+Ground & Counter A/B/C/D (pins 15/1/10/9) & Ground $\rightarrow$ inputs; defined low levels\\
+\bottomrule
+\end{tabularx}
+Counter outputs remain unconnected in this test. An enabled ADC or counter
+output must never be connected to an FT245R output.
+Table~\ref{Table:HardwareSharedOutputConnections} defines an electrical
+loading test, not a complete acquisition timing design. The FT245R FIFO
+handshake pins are not additional general-purpose data pins in the
+all-input configuration above.
+
+\noindent\textbf{Pin-assignment sources:}
+\href{https://ftdichip.com/wp-content/uploads/2020/08/DS_UM245R.pdf\#page=10}{UM245R module datasheet, version 1.05, Table 4.1, pp. 10--11};
+\href{https://www.ti.com/lit/ds/symlink/adc0804-n.pdf\#page=3}{ADC0804 datasheet, SNOSBI1C, revised June 2015, Section 5, p. 3};
+\href{https://www.ti.com/lit/ds/symlink/sn74ls193.pdf\#page=3}{SN74LS193 datasheet, SDLS074, revised March 1988, logic diagram, p. 3}.
+Jumper definitions are in the linked UM245R datasheet, Tables 4.2--4.3,
+pp. 11--12.
+
+\subsection{Question B --- Electrical Limits}
+\label{Section:HardwarePowerBudgetB}
+
+\noindent\textbf{Drive configuration.}
+The analysis assumes standard drive: the UM245R factory EEPROM defaults
+list High Current I/Os as Disabled (module Table 9.1, p. 25).
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{L{2.2cm}YYY}
+\caption{Electrical signal limits for the Question A connections\label{Table:HardwareElectricalLimits}}\\
+\toprule
+\textbf{Parameter} & \textbf{FT245R, 5 V standard drive} & \textbf{ADC0804 control inputs / outputs} & \textbf{SN74LS193 commercial column}\\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\small\itshape Electrical signal limits (continued)}\\
+\toprule
+\textbf{Parameter} & \textbf{FT245R, 5 V standard drive} & \textbf{ADC0804 control inputs / outputs} & \textbf{SN74LS193 commercial column}\\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+$V_{IH}$, min & No separate specification in the cited table; see threshold note below & 2.0 V, $V_{CC}=5.25$ V; excludes CLK IN & 2.0 V\\
+$V_{IL}$, max & No separate specification in the cited table; see threshold note below & 0.8 V, $V_{CC}=4.75$ V; excludes CLK IN & 0.8 V\\
+$V_{OH}$, min & 3.2 V at 2 mA source & 2.4 V at 360 $\mu$A source; 4.5 V at 10 $\mu$A source & 2.7 V at 400 $\mu$A source\\
+$V_{OL}$, max & 0.6 V at 2 mA sink & 0.4 V at 1.6 mA sink (data); 0.4 V at 1.0 mA sink (INTR) & 0.4 V at 4 mA sink; 0.5 V at 8 mA sink\\
+$I_{IH}$, max & No separate maximum in cited I/O table & 1 $\mu$A at input 5 V; 0.005 $\mu$A typ & 20 $\mu$A at input 2.7 V, $V_{CC}=5.25$ V\\
+$|I_{IL}|$, max & No separate maximum in cited I/O table & 1 $\mu$A at input 0 V; 0.005 $\mu$A typ magnitude & 0.4 mA at input 0.4 V, $V_{CC}=5.25$ V\\
+\end{tabularx}
+\endgroup
+
+Table~\ref{Table:HardwareElectricalLimits} uses FT245R IC version 2.15,
+Section 5.2, Table 5.3, p. 15; ADC0804 SNOSBI1C, revised June 2015,
+the electrical/AC table continuation on p. 6; and SN74LS193 SDLS074,
+revised March 1988, the SN74LS193 column on printed p. 8. These locations
+and their test conditions are part of the limits, not interchangeable
+device ratings.
+
+\noindent\textbf{Threshold and test-condition qualifications.}
+The FT245R table specifies an input switching threshold rather than
+separate $V_{IH}$ and $V_{IL}$ limits: 1.0/1.2/1.5 V min/typ/max.
+UM245R Table 6.3, p. 16, instead lists 1.3/1.6/1.9 V. This source
+discrepancy is retained explicitly; it must not be silently converted into
+formal input-high/input-low guarantees. It does not change the FT245R
+output-drive values in Table~\ref{Table:HardwareElectricalLimits}.
+
+FT245R DC characteristics cover ambient $-40$ to $85\,^{\circ}$C;
+the selected output table is specifically for $V_{CCIO}=5.0$ V. ADC limits
+apply at $V_{CC}=5$ V over the selected part's temperature range unless
+otherwise stated; its output-voltage tests above use $V_{CC}=4.75$ V.
+The assumed ADC0804LCN and SN74LS193 commercial parts have a common
+operating temperature range of 0 to $70\,^{\circ}$C. Counter limits cover
+its recommended range; output tests use $V_{CC}=4.75$ V, $V_{IH}=2$ V
+and $V_{IL}=0.8$ V. Its typical entries are at 5 V and $25\,^{\circ}$C.
+Counter clock (UP/DOWN), LOAD, CLR and parallel-data inputs share the
+tabulated 20 $\mu$A high / 0.4 mA low maximum loading; the SN74LS193
+column does not give different loading for these groups. Do not substitute
+the SN74193 or SN54LS193 electrical columns. ADC CLK IN is a Schmitt
+input specified separately; the 2.0/0.8 V control thresholds apply to WR.
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{L{2.5cm}L{2.5cm}L{2.2cm}Y}
+\caption{Supply limits and supply-current test conditions\label{Table:HardwareSupplyLimits}}\\
+\toprule
+\textbf{Device} & \textbf{Supply range} & \textbf{Supply current} & \textbf{Conditions and source}\\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\small\itshape Supply limits and supply-current test conditions (continued)}\\
+\toprule
+\textbf{Device} & \textbf{Supply range} & \textbf{Supply current} & \textbf{Conditions and source}\\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+FT245R IC & VCC 4.0--5.25 V with internal oscillator; VCCIO 1.8--5.25 V & 15 mA typ; normal-operation max not specified & Normal operation, IC Table 5.2, p. 15. This is not a guaranteed complete-module current maximum.\\
+ADC0804LCN & 4.5--5.5 V recommended; 5 V nominal & 1.9 mA typ; 2.5 mA max & Clock 640 kHz, VREF/2 unconnected, $T_A=25\,^{\circ}$C, CS = 5 V; includes ladder current. Section 6.3, p. 4, and power-supply rows, p. 6. Not a blanket maximum for every operating condition.\\
+SN74LS193 & 4.75--5.25 V recommended; 5 V nominal & 19 mA typ; 34 mA max & VCC = 5.25 V; outputs open, CLR and LOAD grounded, other inputs at 4.5 V. Printed p. 8, Note 2.\\
+\end{tabularx}
+\endgroup
+
+Table~\ref{Table:HardwareSupplyLimits} distinguishes supply consumption
+from signal-pin loading. Absolute-maximum current ratings describe stress
+limits, not guaranteed output voltages or usable drive budgets. Typical
+supply currents are representative values and cannot establish worst-case
+USB or board consumption. Thus following the acceptance of these two statements
+they cannot and do not establish a guranteed operating budget alone.
+
+\noindent\textbf{Datasheet references:}
+\begin{itemize}
+\item \href{https://ftdichip.com/wp-content/uploads/2020/08/DS_FT245R.pdf\#page=15}{FT245R USB FIFO IC datasheet, version 2.15, Section 5.2, Tables 5.2--5.3, p. 15}.
+\item \href{https://ftdichip.com/wp-content/uploads/2020/08/DS_UM245R.pdf\#page=16}{UM245R module datasheet, version 1.05, Table 6.3, p. 16}; \href{https://ftdichip.com/wp-content/uploads/2020/08/DS_UM245R.pdf\#page=25}{Table 9.1, p. 25, EEPROM drive defaults}.
+\item \href{https://www.ti.com/lit/ds/symlink/adc0804-n.pdf\#page=4}{ADC0804 datasheet, SNOSBI1C, revised June 2015, Section 6.3, p. 4}; \href{https://www.ti.com/lit/ds/symlink/adc0804-n.pdf\#page=6}{p. 6, electrical limits and test conditions}.
+\item \href{https://www.ti.com/lit/ds/symlink/sn74ls193.pdf\#page=8}{SN74LS193 datasheet, SDLS074, revised March 1988, recommended operating conditions, electrical characteristics and Note 2, printed p. 8}.
+\end{itemize}
+
+\subsection{Question C --- Signal Fan-Out}
+\label{Section:HardwarePowerBudgetC}
+The \textbf{shared test net} is the single electrical node connecting one
+FT245R output to both the ADC0804 WR input and the SN74LS193 UP input.
+Both inputs receive the same output signal and contribute to its load.
+Use the separate test wiring in
+Table~\ref{Table:HardwareSharedOutputConnections}, not the all-input ADC
+read-bus configuration. This is a signal-loading calculation, not a
+complete acquisition timing design or a USB rail power budget.
+
+\paragraph{Selected limits and conditions.}
+Use the 5 V standard-drive assumption and test conditions in
+\hyperref[Section:HardwarePowerBudgetB]{Question B}, with the limits in
+Table~\ref{Table:HardwareElectricalLimits}. FT245R Table 5.3 specifies
+$V_{OH}\geq3.2$ V at 2 mA source and $V_{OL}\leq0.6$ V at 2 mA sink,
+at $V_{CCIO}=5.0$ V. These voltage-qualified test currents are the selected
+static load budgets, not absolute-maximum output currents. ADC WR has
+maximum high/low input-current magnitudes of 1 $\mu$A each; the counter
+UP input has 20 $\mu$A high and 400 $\mu$A low. Both receivers require
+$V_{IH}\geq2.0$ V and $V_{IL}\leq0.8$ V. The source locations and
+different input-current test voltages are retained below.
+
+\paragraph{Shared-net current calculations.}
+Sum the input loads separately for each logic state; do not add the high
+and low totals together because they describe different output states:
+\begin{align*}
+I_H &= I_{IH,\mathrm{ADC}}+I_{IH,\mathrm{UP}}
+     =1+20=21\ \mu\mathrm{A},\\
+I_L &= |I_{IL,\mathrm{ADC}}|+|I_{IL,\mathrm{UP}}|
+     =1+400=401\ \mu\mathrm{A}.
+\end{align*}
+Relative to the selected $2000\ \mu$A source/sink budgets, the high-state
+headroom is $2000-21=1979\ \mu$A and low-state headroom is
+$2000-401=1599\ \mu$A. Thus one ADC WR plus one counter UP is within
+both tabulated current budgets under the stated static-load model.
+
+\paragraph{Output voltage and noise margins.}
+Applying the tabulated output-voltage bounds at loads within those
+budgets gives the following receiver margins:
+\begin{align*}
+NM_H &= V_{OH,\min}-V_{IH,\min}
+      =3.2-2.0=1.2\ \mathrm{V},\\
+NM_L &= V_{IL,\max}-V_{OL,\max}
+      =0.8-0.6=0.2\ \mathrm{V}.
+\end{align*}
+The low state is more restrictive. Use the 0.6 V maximum output-low value,
+not a typical value, when evaluating the margin. These are conditional DC
+margins; they do not account for ringing, ground offsets or supply variation.
+
+\paragraph{Maximum static fan-out: counter UP inputs only.}
+For identical loads, round down the allowable number in each state, then
+take the smaller result:
+\begin{align*}
+N_H &= \left\lfloor\frac{2000}{20}\right\rfloor=100,\\
+N_L &= \left\lfloor\frac{2000}{400}\right\rfloor=5,\\
+N_{\max} &= \min(N_H,N_L)=\boxed{5\text{ counter UP inputs}}.
+\end{align*}
+Five inputs draw $5(400)=2000\ \mu$A in the low state, leaving no
+sink-current headroom. This ceiling does not include a design margin.
+
+\paragraph{Maximum static fan-out with one additional ADC WR input.}
+Reserve the fixed ADC load before calculating the remaining counter loads:
+\begin{align*}
+N_H &= \left\lfloor\frac{2000-1}{20}\right\rfloor=99,\\
+N_L &= \left\lfloor\frac{2000-1}{400}\right\rfloor=4,\\
+N_{\max} &= \min(N_H,N_L)=\boxed{4\text{ counter UP inputs plus one ADC WR}}.
+\end{align*}
+Four counters plus the ADC draw $4(20)+1=81\ \mu$A high and
+$4(400)+1=1601\ \mu$A low. Five counters plus the ADC would draw
+$5(400)+1=2001\ \mu$A low, exceeding the selected sink budget by
+1 $\mu$A; it therefore does not qualify under this calculation.
+
+\begin{tabularx}{\linewidth}{YL{2.2cm}L{2.2cm}Y}
+\caption{Standard-drive conditional static fan-out results\label{Table:HardwareFanoutResults}}\\
+\toprule
+\textbf{Load arrangement} & \textbf{High-state limit} & \textbf{Low-state limit} & \textbf{Restrictive result}\\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\small\itshape Standard-drive conditional static fan-out results (continued)}\\
+\toprule
+\textbf{Load arrangement} & \textbf{High-state limit} & \textbf{Low-state limit} & \textbf{Restrictive result}\\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Counter UP inputs only & 100 counters & 5 counters & 5 counters; zero low-state current headroom\\
+Counter UP inputs plus one fixed ADC WR & 99 counters & 4 counters & 4 counters plus the ADC WR\\
+\end{tabularx}
+
+\paragraph{Guarantee boundary and remaining checks.}
+Table~\ref{Table:HardwareFanoutResults} gives conventional static fan-out
+ceilings using the tabulated input-current maxima. It does not establish
+an unconditional guarantee for the actual kit. The ADC currents are tested
+at input 5 V (high) and 0 V (low); counter currents are tested at 2.7 V
+(high) and 0.4 V (low), at $V_{CC}=5.25$ V. In particular, the FT245R's
+0.6 V output-low bound differs from the counter's 0.4 V input-current test
+point. Complete input-current curves or manufacturer confirmation are
+needed to establish those current bounds across the actual net voltages.
+Actual EEPROM drive configuration, rail voltage, operating temperature,
+additional pull-ups/indicators and wiring loads must also be confirmed.
+The unresolved guarantees and hardware confirmation remain \OwnedTBD{},
+owned by \TBDDecisionOwner{}; no hardware test pass is claimed.
+
+Static current compliance does not establish dynamic fan-out or a sampling
+rate. The load includes input, wiring and probe capacitances:
+\[
+C_{\mathrm{load}}=N C_{\mathrm{UP}}+C_{\mathrm{WR}}
+                  +C_{\mathrm{wiring/probe}},\qquad
+I_{\mathrm{transition}}=C_{\mathrm{load}}\frac{dV}{dt}.
+\]
+ADC logic-control input capacitance is 5 pF typical, 7.5 pF maximum.
+Counter UP input capacitance is not supplied in the cited p. 8 table;
+its 15 pF switching-test load is an \emph{output} load, not an input
+capacitance. Determine the missing capacitance/drive information or measure
+edges under the intended loading. Check rise/fall times, ringing, overshoot,
+ground bounce and repeated threshold crossings. Also check ADC WR low
+pulse width (100 ns minimum with CS low), counter input pulse width
+(20 ns minimum), and applicable LOAD/CLR setup and parallel-data setup/hold
+times. No guaranteed acquisition rate is inferred from the DC results;
+timing qualification remains pending, owned by \TBDDecisionOwner{}.
+
+\paragraph{Datasheet references.}
+\begin{itemize}
+\item \href{https://ftdichip.com/wp-content/uploads/2020/08/DS_FT245R.pdf\#page=15}{FT245R IC datasheet, version 2.15, Section 5.2, Table 5.3, p. 15}: selected 5 V standard-drive output voltages and 2 mA source/sink test currents.
+\item \href{https://ftdichip.com/wp-content/uploads/2020/08/DS_UM245R.pdf\#page=16}{UM245R module datasheet, version 1.05, Table 6.3, p. 16}: corresponding module output limits; \href{https://ftdichip.com/wp-content/uploads/2020/08/DS_UM245R.pdf\#page=25}{Table 9.1, p. 25}: factory drive defaults.
+\item \href{https://www.ti.com/lit/ds/symlink/adc0804-n.pdf\#page=6}{ADC0804 datasheet, SNOSBI1C, revised June 2015, p. 6}: WR input thresholds/current tests, logic-control input capacitance and WR pulse width; $V_{CC}=5$ V over the selected temperature range unless otherwise specified.
+\item \href{https://www.ti.com/lit/ds/symlink/sn74ls193.pdf\#page=8}{SN74LS193 datasheet, SDLS074, revised March 1988, printed p. 8, SN74LS193 column}: UP thresholds/input-current tests, recommended timing conditions and output switching-test load.
+\end{itemize}
+
+\subsection{Question D --- Debugging LEDs}
+\label{Section:HardwarePowerBudgetD}
+Pending response; owner: \TBDDecisionOwner{}.
+
+\subsection{Question E --- 5 V Power Budget}
+\label{Section:HardwarePowerBudgetE}
+Pending response; owner: \TBDDecisionOwner{}.
+
+\subsection{Question F --- Design Recommendation}
+\label{Section:HardwarePowerBudgetF}
+Pending response; owner: \TBDDecisionOwner{}.
