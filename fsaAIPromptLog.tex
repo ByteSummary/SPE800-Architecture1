@@ -299,3 +299,23 @@ notes using the existing Question B limits. Actual configuration and dynamic
 behavior remain unverified and owned. Existing Question A/B edits and
 other sections were preserved. Document validation uses an isolated build
 copy; it is not hardware verification or approval.
+
+\section{Hardware Power Budgets --- Question D}
+Record date: December 11, 2026. The user supplied red and yellow LED
+multimeter readings and a 2.8 V assumed meter limit for green, blue and
+white. No kit LED datasheet was available. One agent used those inputs to
+estimate four rail LED loads and one shared-output indicator load in
+\hyperref[Section:HardwarePowerBudgetD]{Question D}. The 5.25 V rail
+ceiling, $\pm5\%$ resistor tolerance and upper end of the assumed
+forward-voltage range are analysis assumptions. Actual drive configuration,
+operating currents and voltage levels still require confirmation.
+
+\section{Hardware Power Budgets --- Questions E and F}
+Record date: December 11, 2026. The user requested completion of the
+\hyperref[Section:HardwarePowerBudgetE]{5 V budget} and
+\hyperref[Section:HardwarePowerBudgetF]{design recommendation} using the
+15.12 mA LED estimate. One agent used the factory USB power request as an
+explicit assumption, calculated current headroom and a provisional LED
+expansion count, and documented the measurement and qualification gaps.
+The operating USB allowance, loads and electrical results require kit
+evidence. Document verification uses the complete Debian LaTeX build.
