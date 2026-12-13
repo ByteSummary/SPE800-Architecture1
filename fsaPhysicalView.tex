@@ -32,8 +32,8 @@ A browser communicates over TLS with an API service. The API service uses a priv
 This section records the responses to Exercise 8.3(a)--(f) in the supplied
 \textit{Software Modeling, Simulation, and Execution}, student version 1.52,
 printed pages 165--166. Signal-pin availability and signal fan-out are
-separate from the USB-fed rail power budget. Questions A--C are populated
-in this revision; Questions D--F are pending.
+separate from the USB-fed rail power budget. Questions A--F are addressed
+below. The actual kit configuration and electrical qualification remain open.
 
 \subsection{Question A --- Connections and Data-Pin Availability}
 \label{Section:HardwarePowerBudgetA}
@@ -332,12 +332,277 @@ timing qualification remains pending, owned by \TBDDecisionOwner{}.
 
 \subsection{Question D --- Debugging LEDs}
 \label{Section:HardwarePowerBudgetD}
-Pending response; owner: \TBDDecisionOwner{}.
+\paragraph{Measurements and calculation assumptions.}
+No manufacturer datasheet is available for the kit LEDs. The owner's
+multimeter readings were 1.77 V for red and 1.66 V for yellow. Use these
+point measurements as the provisional low-side values for the current
+estimates. Green, blue and white exceeded the assumed 2.8 V meter limit.
+Use an assumed 2.8--4.1 V screening range for these three colors, clipped
+at 2.8 V for the maximum-current calculation. Forward voltage varies with
+current, temperature and part, so these inputs do not establish production
+minima or guaranteed current limits. For this analysis, assume a maximum
+5 V rail of 5.25 V and a separate $1.00\,\mathrm{k}\Omega$, $\pm5\%$
+resistor per LED, giving $R_{\min}=950\,\Omega$.
+
+  \paragraph{Four indicators on the rail.}
+For always-on indicators in the charger-powered bench setup, use UM245R
+module connector pin 15 or 21 (VCC) with jumper J2 fitted across pins
+1--2. Use module pin 7 or 24 (GND) for the return. With power removed,
+wire each branch in parallel from VCC through its own
+$1\,\mathrm{k}\Omega$ resistor to the LED anode, with the cathode to GND.
+Confirm the connector orientation using Figure~4.1 and measure VCC to
+GND at the module before attaching the branches. These connections use
+the 5 V rail and apply to power indicators. A signal indicator requires
+the buffered arrangement in \hyperref[Section:HardwarePowerBudgetF]{Question F}.
+See UM245R Figure~4.1 and Tables~4.1 and 4.3
+\cite{FTDI_UM245R_v1_05}.
+
+With all four branches illuminated, sum $(5.25\,\mathrm{V}-V_F)/R_{\min}$
+for the installed colors. Table~\ref{Table:HardwareLEDLoads} gives the
+four-of-one-color totals and provides the per-branch estimates for a mixed
+set. Two red and two yellow LEDs give a provisional high-load estimate of
+14.88 mA at 5.25 V with $950\,\Omega$ resistors. The configured-acquisition
+budget in \hyperref[Section:HardwarePowerBudgetE]{Question E} retains the
+15.12 mA allowance for four yellow LEDs.
+
+\paragraph{One indicator on the shared control output.}
+Move one branch off the rail-only connection and onto the shared ADC WR
+and counter UP net. For active-high sourcing, connect the branch from the
+output to ground and calculate its demand at the guaranteed 3.2 V high
+boundary, using the provisional low-side $V_F$ for each color. For
+active-low sinking, connect the branch from the 5 V rail to
+the output and calculate demand at the 0.6 V low boundary using the
+5.25 V rail assumption. Add the corresponding conditional logic load from
+\hyperref[Section:HardwarePowerBudgetC]{Question C}, 0.021 mA high or
+0.401 mA low. The FT245R standard-drive data qualify 3.2 V high and
+0.6 V low at 2 mA source and sink, respectively, with $V_{CCIO}=5.0$ V.
+
+\begin{align*}
+I_{\mathrm{source}}(3.2\,\mathrm{V}) &
+ = 0.021\,\mathrm{mA} + \frac{3.2\,\mathrm{V}-V_F}{950\,\Omega},\\
+I_{\mathrm{sink}}(0.6\,\mathrm{V}) &
+ = 0.401\,\mathrm{mA} + \frac{5.25\,\mathrm{V}-0.6\,\mathrm{V}-V_F}{950\,\Omega}.
+\end{align*}
+
+\begin{tabularx}{\linewidth}{YL{2.3cm}L{2.3cm}L{2.3cm}L{2.3cm}}
+\caption{Conditional debugging LED loads\label{Table:HardwareLEDLoads}}\\
+\toprule
+\textbf{LED color} & \textbf{One rail branch (mA)} & \textbf{Four rail branches (mA)} & \textbf{Shared net sourcing (mA)} & \textbf{Shared net sinking (mA)}\\
+\midrule
+Red & 3.66 & 14.65 & 1.53 & 3.43\\
+Yellow & 3.78 & 15.12 & 1.64 & 3.55\\
+Green, blue or white & 2.58 & 10.32 & 0.44 & 2.35\\
+\bottomrule
+\end{tabularx}
+
+The active-high cases are within the 2 mA budget at the high-voltage
+boundary under the stated static assumptions. The current can rise above
+2 mA if the actual output high is higher. The active-low cases all exceed
+the 2 mA budget at the low-voltage boundary, so the specified 0.6 V low
+cannot be established from the cited limit. A red or yellow active-low
+LED may also conduct when the output is high, since the rail can be more
+than its forward voltage above the output. A nominal $1\,\mathrm{k}\Omega$
+resistor alone does not establish acceptable output loading. Check the
+actual rail, drive setting, LED current and logic levels to qualify direct
+drive, or use a separate buffer for the indicator. The 5.25 V assumption
+sets the load calculation corner, while the FT245R output limits used for
+comparison are specified at $V_{CCIO}=5.0$ V.
 
 \subsection{Question E --- 5 V Power Budget}
 \label{Section:HardwarePowerBudgetE}
-Pending response; owner: \TBDDecisionOwner{}.
+
+\paragraph{Charger-powered bench measurements.}
+The owner reports a wall charger labeled 5 V, 3 A and an idle UM245R
+reading of 8 mA at 5.14 V. Record this as a module-only idle observation.
+The charger rating describes the source. The module supply path has its
+own ratings. Use a USB data host to test enumeration and configured
+acquisition. Keep charger output isolated from host VBUS if using a
+separately powered setup. The measurement location for the
+5.14 V reading and the loaded voltages at the module and counter remain
+unconfirmed.
+
+The owner subsequently reported 21 mA total with two red and two yellow
+LEDs installed. Relative to the 8 mA module-only baseline, this is a
+13 mA increase. Attribute that increase to the LEDs only if the other
+loads, module state and supply conditions were unchanged. Using the prior
+5.14 V reading, nominal $1\,\mathrm{k}\Omega$ branch resistors and the
+measured forward voltages gives an estimated 13.70 mA for the LED branches.
+The loaded voltage was not reported with the 21 mA reading. The
+configured-acquisition budget below retains the 15 mA typical module
+entry and the 15.12 mA LED allowance until comparable operating
+measurements are available.
+
+\paragraph{Configured USB allowance.}
+The UM245R factory EEPROM declares a bus-powered device with a 100 mA
+maximum power request (Table 9.1, p.~25) \cite{FTDI_UM245R_v1_05}.
+Use 100 mA provisionally for the whole configured assembly, assuming the
+kit retains that descriptor and the intended host or hub grants the
+configuration. Read the actual MaxPower descriptor and confirm the port
+or hub and its available budget. A 500 mA port capability alone does
+not authorize that load. A higher-current bus-powered design requires
+the matching descriptor, host allowance and power switching described
+in Section~7.3 \cite{FTDI_UM245R_v1_05}.
+
+\paragraph{Supply path and voltage.}
+The assumed path is USB VBUS through the module's ferrite bead and
+closed J2 (pins 1--2) to VCC, then from VCC to the external 5 V loads.
+J1 pins 2--3 select VCC for VIO. The module schematic shows the bead,
+jumper and decoupling and shows no on-board indicator LED. The 15 mA
+typical figure is the FT245RL operating current, with no specified maximum.
+Any indicator on the actual module or carrier requires separate accounting
+unless included in a measured module subtotal. Verify the ratings and
+voltage drop of the cable, connector, bead, jumper and wiring. Measure
+VCC at both the module and the load under operating conditions
+(Tables 4.2--4.3 and 6.2, Figure 8.1) \cite{FTDI_UM245R_v1_05}.
+
+From the supply ranges in Table~\ref{Table:HardwareSupplyLimits}, the
+common local supply range is 4.75--5.25 V, limited by the counter at the
+low end and by the counter and FT245R at the high end. A nominal 5.00 V
+source permits 0.25 V of aggregate drop before the counter reaches its
+minimum. Repeat the check using the lowest actual VBUS. USB-IF permits
+VBUS up to 5.5 V, so 5.25 V in the LED estimates is an assumed local
+rail ceiling that must be verified or enforced \cite{USBIF_ElectricalUpdates}.
+The FT245R's regulated 3V3OUT is a distinct rail. FTDI specifies up to
+50 mA for external logic from that output. It provides no extra USB
+allowance and is not the 5 V source for this kit
+(Section~7.4) \cite{FTDI_UM245R_v1_05}.
+
+\begin{tabularx}{\linewidth}{L{3.0cm}L{1.7cm}Y}
+\caption{Provisional configured 5 V current budget\label{Table:HardwareRailBudget}}\\
+\toprule
+\textbf{Load} & \textbf{mA} & \textbf{Basis and limits}\\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\small\itshape Provisional configured 5 V current budget (continued)}\\
+\toprule\textbf{Load} & \textbf{mA} & \textbf{Basis and limits}\\\midrule
+\endhead
+\bottomrule
+\endlastfoot
+UM245R (FT245RL) & 15.00 & Typical only. Table 6.2 of the module datasheet gives no normal-operation maximum. Replace with the measured module subtotal once available.\\
+ADC0804LCN & 2.50 & Datasheet maximum for the stated standby test conditions. Active conversion and actual converter variant still need confirmation.\\
+SN74LS193N & 34.00 & Datasheet maximum at 5.25 V under the Note 2 fixture, with outputs open. Count additional external loads once.\\
+10 k$\Omega$ potentiometer & 0.66 & At 5.25 V with assumed $\pm20\%$ tolerance, $R_{\min}=8\,\mathrm{k}\Omega$. Any wiper load beyond the unloaded divider is separate.\\
+Four rail LED branches & 15.12 & Provisional all-yellow estimate from Table~\ref{Table:HardwareLEDLoads}. Assumes the four indicators are rail-powered.\\
+Pull-ups and other loads & TBD & Include conducting pull-ups, sensor, wiper load and any other actual loads. This row is zero only for the illustrative calculation.\\
+\midrule
+Subtotal before TBD loads & 67.28 & Mixed typical and conditional limits. Measure the complete kit during acquisition with all four indicators on.\\
+\end{tabularx}
+
+\noindent See Table~\ref{Table:HardwareSupplyLimits} for the ADC and counter
+test conditions. Use the same measurement boundary for all subtotals. For
+example, a USB-input measurement of the full kit already includes the
+indicators, pull-ups and output-load current present at measurement time.
+If an indicator moves from the rail to an output, remove its original rail
+branch and count its actual output-driven current once. If the module
+subtotal is measured with that load attached, do not add it again.
+
+\begin{align*}
+I_{\mathrm{remaining}} &= I_{\mathrm{available}} -
+ (I_{\mathrm{module}}+I_{\mathrm{ADC}}+I_{\mathrm{counter}}
+ +I_{\mathrm{pot}}+I_{\mathrm{LEDs}}+I_{\mathrm{other}}),\\
+I_{\mathrm{remaining,example}} &= 100.00\,\mathrm{mA}-67.28\,\mathrm{mA}
+ =32.72\,\mathrm{mA}.
+\end{align*}
+The example assumes no additional loads and no upward correction to the
+typical or conditional inputs. Every extra milliamp of board load or
+downward correction to the allowance reduces the remaining current by
+one milliamp. The result is a planning estimate. It does not establish
+the actual configured margin.
+
+\paragraph{USB operating states.}
+At attachment and before configuration, keep steady draw within one
+100 mA USB 2.0 unit load and check inrush separately, including module
+and carrier capacitance. After enumeration, verify the accepted USB
+configuration and the assembled operating current. In USB suspend, the
+USB-IF revised limit is 2.5 mA for the complete device
+\cite{USBIF_ElectricalUpdates}. Four continuously lit indicators at the
+design load are incompatible with that budget. Use the module's
+\texttt{PWREN\#} arrangement to switch off external loads during suspend
+and, where needed, until configuration. Verify standby leakage, data-pin
+back-feed and resume behavior on the actual assembly
+(Sections 7.1 and 7.3) \cite{FTDI_UM245R_v1_05}.
 
 \subsection{Question F --- Design Recommendation}
 \label{Section:HardwarePowerBudgetF}
-Pending response; owner: \TBDDecisionOwner{}.
+
+\paragraph{Recommended wiring.}
+Keep the ADC read bus and shared control-output test separate as in
+Tables~\ref{Table:HardwareAcquisitionPinMapping} and
+\ref{Table:HardwareSharedOutputConnections}. Retain the four rail-powered
+LED branches for the initial design. Use a buffer with a suitable input
+threshold and LED drive rating when the shared control signal needs a
+visible indicator, or evaluate a lower-current indicator and resistor
+against both logic states. Use the per-net budgets in
+Table~\ref{Table:HardwareFanoutResults} and Table~\ref{Table:HardwareLEDLoads}
+and the total load in Table~\ref{Table:HardwareRailBudget}.
+If the USB allowance or local voltage cannot be met, use a suitably
+rated regulated external supply and a common ground. Isolate its positive
+rail from USB VBUS and prevent back-powering through both the supply
+and I/O pins when either side is off. If the module itself is externally
+powered, follow the self-powered wiring and EEPROM configuration in
+Section~7.2, with the J2 jumper removed \cite{FTDI_UM245R_v1_05}.
+
+\paragraph{Reverse-direction logic checks.}
+At nominal 5 V, the ADC data outputs specify at least 2.4 V high at
+0.36 mA source and at most 0.4 V low at 1.6 mA sink. The SN74LS193N
+specifies at least 2.7 V high at 0.4 mA source and at most 0.4 V low at
+4 mA sink. See the test conditions in
+Table~\ref{Table:HardwareElectricalLimits}. Compare both drivers to the
+more restrictive ends of the conflicting FT245R/UM245R switching-threshold
+ranges described in \hyperref[Section:HardwarePowerBudgetB]{Question B}:
+1.9 V for rising and 1.0 V for falling as screening values. The ADC has
+0.5 V high and 0.6 V low of voltage separation. The counter has 0.8 V high
+and 0.6 V low. These are separations from the tabulated switching thresholds.
+Those thresholds are not separately guaranteed input-high and input-low
+limits. FTDI describes an internal 200 k$\Omega$ input-mode pull-up
+\cite{FTDI_FT245R_v2_15}. At 5.25 V it draws about 26~$\mu$A per pin driven
+near ground using the stated resistance. Verify the actual input loading,
+including any external pull resistors, and establish the I/O mode, transition
+levels and timing before claiming either path is qualified. Ensure the ADC
+or counter never drives an FT245R output and that independent power sequencing
+cannot energize an unpowered input through a signal pin.
+
+\paragraph{Allowance for additional rail indicators.}
+Retain a provisional 20 mA design reserve for operating variation and
+uncharacterized loads. One identical yellow branch uses 3.78 mA from
+Table~\ref{Table:HardwareLEDLoads}. With the example from Question E,
+\[
+N_{\mathrm{additional}}=
+\max\!\left(0,\left\lfloor\frac{32.72-20.00}{3.78}\right\rfloor\right)=3.
+\]
+Three add 11.34 mA and leave 21.38 mA estimated headroom. Four add 15.12 mA
+and leave only 17.60 mA. More than 1.38 mA of additional unbudgeted load,
+or a comparable shortfall in allowance, reduces the count below three.
+Use the confirmed remaining current in place of 32.72 mA before approving
+any additional indicators.
+
+\begin{tabularx}{\linewidth}{L{4.0cm}Y}
+\caption{Hardware power and signal check dispositions\label{Table:HardwareBudgetDisposition}}\\
+\toprule
+\textbf{Check} & \textbf{Disposition and basis}\\
+\midrule
+\endfirsthead
+\multicolumn{2}{l}{\small\itshape Hardware power and signal check dispositions (continued)}\\
+\toprule\textbf{Check} & \textbf{Disposition and basis}\\\midrule
+\endhead
+\bottomrule
+\endlastfoot
+Data-pin allocation & Pass for the proposed eight-input mapping. The same eight pins have no capacity for an additional control output in that configuration. Confirm physical wiring and I/O mode.\\
+Shared control-net fan-out & Pass in the conditional DC calculation for one ADC WR and one counter UP. Insufficient evidence for actual operating limits, dynamic fan-out or pulse timing.\\
+Direct active-high LED & Pass at the static 3.2 V screening boundary. Insufficient evidence for qualification over actual drive settings, voltages and operating currents.\\
+Direct active-low LED & Fail against the 2 mA low-state design check for each evaluated color. Use a buffer or reduce indicator current and recheck.\\
+ADC and counter outputs into FT245R & Pass the nominal threshold comparison for each driver. Insufficient evidence for guaranteed compatibility, edge timing or contention-free operation.\\
+Configured rail and added LEDs & Pass the illustrative arithmetic under a 100 mA allowance. Insufficient evidence for actual current, supply-path ratings, delivered voltage or approval to add LEDs.\\
+Start, enumeration and suspend & Insufficient evidence for inrush, host allowance and measured suspend current. Fail the suspend current check if the four rail LEDs remain lit at the design load.\\
+\end{tabularx}
+
+\paragraph{Kit evidence to obtain.}
+Record the physical module and IC markings, jumper positions, MaxPower
+and High Current I/Os settings, host or hub model and relevant loads.
+Measure the module-only and complete-kit USB input current, with the
+four indicators on and the acquisition active for the complete-kit reading.
+Measure loaded VCC at the module and at the counter. Where the instruments
+permit, capture attachment inrush, suspend current and logic levels at the
+actual FT245R inputs. Record the test conditions and meter or probe used.
+Qualification and any resulting design change remain owned by
+\TBDDecisionOwner{}.
